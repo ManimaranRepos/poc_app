@@ -236,6 +236,23 @@
 
   .error-text { color: var(--high); font-size: 12.5px; min-height: 16px; margin: 8px 0 0; }
 
+  /* ---------- Tabs ---------- */
+  .tab-bar {
+    display: flex; gap: 2px; border-bottom: 1px solid var(--border);
+    margin: 14px 0 16px; overflow-x: auto;
+  }
+  .tab-btn {
+    background: transparent; color: var(--text-muted); border: none;
+    border-bottom: 2px solid transparent; border-radius: 0;
+    padding: 9px 13px; font-size: 12.5px; font-weight: 600;
+    white-space: nowrap; cursor: pointer; flex: none;
+  }
+  .tab-btn:hover { background: var(--surface-alt); color: var(--text); }
+  .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+  .tab-panel:not(.active) { display: none; }
+
+  .profile-address { margin: 2px 0 14px; }
+
   /* ---------- Login ---------- */
   #login-gate {
     max-width: 380px; margin: 9vh auto; text-align: center;
@@ -447,38 +464,100 @@ async function selectMember(memberId) {
         <h2>${esc(member.demographics.first_name)} ${esc(member.demographics.last_name)} <span class="ai-tag">${esc(member.demographics.plan_type)}</span>${member.demographics.source_system === "fhir_sync" ? ' <span class="ai-tag">🔗 Synced from FHIR</span>' : ""}</h2>
       </div>
       <p class="muted">Programs: ${esc((member.demographics.enrolled_programs || []).join(", ") || "None")} · Language: ${esc(member.demographics.language_preference)}</p>
-      <button onclick="loadSummary()">✨ Generate AI Summary</button>
-      <div id="summary-output"></div>
-    </div>
 
-    <div class="card">
-      <div class="card-header"><h2>Call Prep <span class="ai-tag">AI-generated</span></h2></div>
-      <input id="call-purpose" placeholder="Call purpose (e.g. Post-discharge follow-up)" value="Outreach call" />
-      <button onclick="startCallPrep()">📋 Generate Call Prep + Script</button>
-      <div id="prep-output"></div>
-    </div>
+      <div class="tab-bar">
+        <button class="tab-btn active" data-tab="profile" onclick="showTab('profile')">Profile</button>
+        <button class="tab-btn" data-tab="summary" onclick="showTab('summary')">Summary</button>
+        <button class="tab-btn" data-tab="callprep" onclick="showTab('callprep')">Call Prep</button>
+        <button class="tab-btn" data-tab="documentation" onclick="showTab('documentation')">Documentation</button>
+        <button class="tab-btn" data-tab="nba" onclick="showTab('nba')">Next Best Actions</button>
+        <button class="tab-btn" data-tab="caregaps" onclick="showTab('caregaps')">Care Gaps</button>
+      </div>
 
-    <div class="card">
-      <div class="card-header"><h2>Documentation <span class="ai-tag">AI draft → nurse approves</span></h2></div>
-      <textarea id="transcript-input" rows="4" placeholder="Paste or type call transcript here (nurse: ... / member: ...)"></textarea>
-      <button onclick="generateDocumentation()">📝 Generate SOAP Note Draft</button>
-      <div id="doc-output"></div>
-    </div>
+      <div id="tab-profile" class="tab-panel active">${renderProfile(member)}</div>
 
-    <div class="card">
-      <div class="card-header"><h2>Next Best Actions <span class="ai-tag">AI-recommended</span></h2></div>
-      <button onclick="loadNextBestActions()">🎯 Get / Refresh Recommendations</button>
-      <div id="nba-output"></div>
-    </div>
+      <div id="tab-summary" class="tab-panel">
+        <button onclick="loadSummary()">✨ Generate AI Summary</button>
+        <div id="summary-output"></div>
+      </div>
 
-    <div class="card">
-      <div class="card-header"><h2>Care Gaps</h2></div>
-      <div id="gaps-output">${LOADING("Loading...")}</div>
+      <div id="tab-callprep" class="tab-panel">
+        <input id="call-purpose" placeholder="Call purpose (e.g. Post-discharge follow-up)" value="Outreach call" />
+        <button onclick="startCallPrep()">📋 Generate Call Prep + Script</button>
+        <div id="prep-output"></div>
+      </div>
+
+      <div id="tab-documentation" class="tab-panel">
+        <textarea id="transcript-input" rows="4" placeholder="Paste or type call transcript here (nurse: ... / member: ...)"></textarea>
+        <button onclick="generateDocumentation()">📝 Generate SOAP Note Draft</button>
+        <div id="doc-output"></div>
+      </div>
+
+      <div id="tab-nba" class="tab-panel">
+        <button onclick="loadNextBestActions()">🎯 Get / Refresh Recommendations</button>
+        <div id="nba-output"></div>
+      </div>
+
+      <div id="tab-caregaps" class="tab-panel">
+        <div id="gaps-output">${LOADING("Loading...")}</div>
+      </div>
     </div>
   `;
 
   loadCareGaps(memberId);
   loadNextBestActions(true); // load existing without regenerating
+}
+
+function showTab(name) {
+  document.querySelectorAll(".tab-panel").forEach(el => el.classList.remove("active"));
+  document.querySelectorAll(".tab-btn").forEach(el => el.classList.remove("active"));
+  document.getElementById(`tab-${name}`).classList.add("active");
+  document.querySelector(`.tab-btn[data-tab="${name}"]`).classList.add("active");
+}
+
+function renderProfile(member) {
+  const d = member.demographics;
+  const conditions = member.conditions || [];
+  const medications = member.medications || [];
+  const admissions = member.admissions || [];
+  const risk = member.latest_risk_score;
+  const addressParts = [d.address_line1, d.city, d.state, d.zip].filter(Boolean);
+
+  return `
+    <h3 class="section-label">Demographics</h3>
+    <p class="muted">DOB: ${esc(d.dob) || "—"} · Gender: ${esc(d.gender) || "—"}</p>
+    <p class="muted profile-address">${addressParts.length ? esc(addressParts.join(", ")) : "No address on file"}</p>
+    <p class="muted">Phone: ${esc(d.phone) || "—"} · PCP: ${esc(d.pcp_name) || "—"}</p>
+
+    <h3 class="section-label">Latest Risk Assessment</h3>
+    ${risk
+      ? `<p class="muted"><span class="badge ${esc(risk.risk_level)}">${esc((risk.risk_level || "").toUpperCase())}</span> score ${esc(risk.overall_risk_score)} — ${esc(risk.reason)}</p>`
+      : `<p class="muted">No risk score on file.</p>`}
+
+    <h3 class="section-label">Conditions (${conditions.length})</h3>
+    ${conditions.length ? conditions.map(c => `
+      <div class="action-row">
+        <div><strong>${esc(c.description)}</strong><div class="muted">${esc(c.icd_code) || "—"} · diagnosed ${esc(c.diagnosed_date) || "unknown"}</div></div>
+        <span class="badge ${c.status === "active" ? "high" : "low"}">${esc(c.status)}</span>
+      </div>
+    `).join("") : `<p class="muted">No conditions on file.</p>`}
+
+    <h3 class="section-label">Medications (${medications.length})</h3>
+    ${medications.length ? medications.map(m => `
+      <div class="action-row">
+        <div><strong>${esc(m.drug_name)}</strong><div class="muted">${esc(m.dosage) || "—"}</div></div>
+        <span class="badge medium">${esc(m.adherence_status)}</span>
+      </div>
+    `).join("") : `<p class="muted">No medications on file.</p>`}
+
+    <h3 class="section-label">Admissions / Encounters (${admissions.length})</h3>
+    ${admissions.length ? admissions.map(a => `
+      <div class="action-row">
+        <div><strong>${esc(a.primary_diagnosis) || esc(a.admission_type)}</strong><div class="muted">${esc(a.facility) || "—"} · ${esc(a.admit_date)}${a.discharge_date ? " – " + esc(a.discharge_date) : ""}</div></div>
+        <span class="badge low">${esc(a.admission_type)}</span>
+      </div>
+    `).join("") : `<p class="muted">No admissions on file.</p>`}
+  `;
 }
 
 async function loadSummary() {
