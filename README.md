@@ -9,6 +9,30 @@ non-LLM endpoint (`/worklist`, `/members/{id}`, `/care-gaps`, `/dashboard`) has 
 against the real database. The LLM endpoints (`/summary`, `/call-prep`, `/generate-documentation`,
 `/next-best-actions`) are wired the same way — you just need a Groq API key.
 
+## Security
+
+The whole API (everything under `/api` except `/api/health`) requires HTTP Basic Auth —
+set via `DEMO_USERNAME` / `DEMO_PASSWORD`. Without valid credentials, nothing (worklist,
+member data, AI output) is reachable, and the static frontend page itself contains no
+data — it's just JS until you sign in. Also in place:
+
+- CORS locked to `ALLOWED_ORIGINS` (defaults to the deployed frontend only, not `*`).
+- Per-IP rate limiting (60 req/min) on every `/api` route, mitigating both credential
+  brute-forcing and runaway LLM cost from a single source.
+- Interactive API docs (`/docs`, `/redoc`, `/openapi.json`) are off unless `ENABLE_DOCS=true`.
+- Every value from the database or an LLM response is HTML-escaped before being rendered
+  in the frontend (prevents stored/reflected XSS via member data or call transcripts).
+- All SQL is parameterized (no string-built queries) — no injection surface.
+- The backend container runs as a non-root user.
+- Security headers (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, HSTS)
+  are set on every response.
+
+This is demo-grade access control (one shared credential, no per-user accounts/sessions) —
+good enough to keep the app from being openly readable by anyone who finds the URL, not a
+substitute for real authentication if this ever handles actual member data. The database
+itself also accepts connections from any IP (`0.0.0.0/0`) behind Render's generated
+password — fine for a POC, but note it if this ever stops being one.
+
 ## 1. Get a Groq API key (free)
 
 https://console.groq.com/keys — takes about a minute, no credit card needed for the free tier.
@@ -21,8 +45,8 @@ export GROQ_API_KEY=your_key_here
 docker compose up --build
 ```
 
-- Backend: http://localhost:8000 (docs at http://localhost:8000/docs)
-- Frontend: http://localhost:5173
+- Backend: http://localhost:8000 (docs at http://localhost:8000/docs — enabled locally via `ENABLE_DOCS=true` in docker-compose.yml)
+- Frontend: http://localhost:5173 (sign in with `DEMO_USERNAME` / `DEMO_PASSWORD`, defaults to `nurse-demo` / `changeme-local-only`)
 - Postgres: localhost:5432 (schema + seed data load automatically on first start)
 
 ## 2. Option B — Run locally without Docker
@@ -55,9 +79,11 @@ backend, and the static frontend in one go.
 1. Push this repo to GitHub (Render Blueprints deploy from a connected git repo).
 2. In the Render dashboard: **New > Blueprint**, pick this repo. Render reads
    `render.yaml` and creates all three services.
-3. Render will ask for `GROQ_API_KEY` during setup (it's marked `sync: false` in the
-   blueprint, so it's never committed to git) — paste your key from
-   https://console.groq.com/keys.
+3. Render will ask for `GROQ_API_KEY` and `DEMO_PASSWORD` during setup (both marked
+   `sync: false` in the blueprint, so neither is ever committed to git) — paste your Groq
+   key from https://console.groq.com/keys, and pick a real password for `DEMO_PASSWORD`
+   (this becomes the login for the whole app, alongside `DEMO_USERNAME`, which defaults to
+   `nurse-demo`). Share these credentials only with whoever you want to see the demo.
 4. Once the `poc-app-db` database is up, load the schema once (Render's managed
    Postgres doesn't auto-run init scripts the way `docker-entrypoint-initdb.d` does
    locally):

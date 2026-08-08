@@ -38,13 +38,24 @@
   .kpi .num { font-size: 22px; font-weight: 700; }
   .kpi .label { font-size: 11px; color: var(--muted); }
   .loading { color: var(--muted); font-style: italic; font-size: 13px; }
+  .error-text { color: var(--high); font-size: 13px; }
+  #login-gate { max-width: 340px; margin: 80px auto; }
 </style>
 </head>
 <body>
 
 <header><h1>🩺 AI-Powered Care Management Assistant — POC</h1></header>
 
-<div class="layout">
+<div id="login-gate" class="card">
+  <h2>Sign in</h2>
+  <p class="muted">This demo contains synthetic member data and requires the credentials shared with you.</p>
+  <input id="login-user" placeholder="Username" autocomplete="username" />
+  <input id="login-pass" type="password" placeholder="Password" autocomplete="current-password" />
+  <button onclick="doLogin()">Sign in</button>
+  <p id="login-error" class="error-text"></p>
+</div>
+
+<div id="app-root" class="layout" style="display:none;">
   <!-- LEFT: Worklist -->
   <div>
     <div class="card">
@@ -72,37 +83,107 @@ let currentMemberId = null;
 let currentCallId = null;
 let currentDocId = null;
 
+// ---------- HTML escaping (every value that comes from the DB or an LLM
+// response is untrusted by the time it reaches the DOM - always escape
+// before interpolating into innerHTML) ----------
+function esc(value) {
+  if (value === null || value === undefined) return "";
+  return String(value).replace(/[&<>"']/g, c => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+  }[c]));
+}
+
+// ---------- Auth ----------
+function getAuthHeader() {
+  return sessionStorage.getItem("authHeader");
+}
+
+function setAuthHeader(header) {
+  sessionStorage.setItem("authHeader", header);
+}
+
+function clearAuthHeader() {
+  sessionStorage.removeItem("authHeader");
+}
+
+async function doLogin() {
+  const user = document.getElementById("login-user").value;
+  const pass = document.getElementById("login-pass").value;
+  const errorEl = document.getElementById("login-error");
+  errorEl.textContent = "";
+
+  const header = "Basic " + btoa(`${user}:${pass}`);
+  try {
+    const res = await fetch(API + "/worklist", { headers: { Authorization: header } });
+    if (res.status === 401) {
+      errorEl.textContent = "Invalid username or password.";
+      return;
+    }
+    if (!res.ok) {
+      errorEl.textContent = `Sign-in failed (${res.status}). Try again.`;
+      return;
+    }
+    setAuthHeader(header);
+    document.getElementById("login-gate").style.display = "none";
+    document.getElementById("app-root").style.display = "grid";
+    const data = await res.json();
+    renderWorklist(data.worklist);
+    loadDashboard();
+  } catch (e) {
+    errorEl.textContent = "Could not reach the server. Try again.";
+  }
+}
+
+function requireLogin() {
+  clearAuthHeader();
+  document.getElementById("app-root").style.display = "none";
+  document.getElementById("login-gate").style.display = "block";
+  document.getElementById("login-error").textContent = "Session expired - please sign in again.";
+}
+
 async function api(path, opts = {}) {
+  const authHeader = getAuthHeader();
   const res = await fetch(API + path, {
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      ...(authHeader ? { Authorization: authHeader } : {}),
+    },
     ...opts,
   });
+  if (res.status === 401) {
+    requireLogin();
+    throw new Error("Not authenticated");
+  }
   if (!res.ok) throw new Error(`${path} failed: ${res.status}`);
   return res.json();
 }
 
 // ---------- Worklist ----------
-async function loadWorklist() {
-  const data = await api("/worklist");
+function renderWorklist(worklist) {
   const el = document.getElementById("worklist");
-  el.innerHTML = data.worklist.map(m => `
+  el.innerHTML = worklist.map(m => `
     <div class="worklist-item" onclick="selectMember(${m.member_id})" id="wl-${m.member_id}">
-      <strong>${m.first_name} ${m.last_name}</strong>
-      <span class="badge ${m.risk_level}">${m.risk_level.toUpperCase()}</span>
-      <div class="muted">${m.reason}</div>
+      <strong>${esc(m.first_name)} ${esc(m.last_name)}</strong>
+      <span class="badge ${esc(m.risk_level)}">${esc((m.risk_level || "").toUpperCase())}</span>
+      <div class="muted">${esc(m.reason)}</div>
     </div>
   `).join("");
+}
+
+async function loadWorklist() {
+  const data = await api("/worklist");
+  renderWorklist(data.worklist);
 }
 
 async function loadDashboard() {
   const d = await api("/dashboard");
   document.getElementById("dashboard").innerHTML = `
-    <div class="kpi"><div class="num">${d.calls_completed}</div><div class="label">Calls Completed</div></div>
-    <div class="kpi"><div class="num">${d.high_risk_members}</div><div class="label">High-Risk Members</div></div>
-    <div class="kpi"><div class="num">${d.open_care_gaps}</div><div class="label">Open Care Gaps</div></div>
-    <div class="kpi"><div class="num">${d.pending_next_best_actions}</div><div class="label">Pending Actions</div></div>
-    <div class="kpi"><div class="num">${d.accepted_next_best_actions}</div><div class="label">Accepted Actions</div></div>
-    <div class="kpi"><div class="num">${d.avg_handling_time_seconds ? Math.round(d.avg_handling_time_seconds/60) + 'm' : '-'}</div><div class="label">Avg Handling Time</div></div>
+    <div class="kpi"><div class="num">${esc(d.calls_completed)}</div><div class="label">Calls Completed</div></div>
+    <div class="kpi"><div class="num">${esc(d.high_risk_members)}</div><div class="label">High-Risk Members</div></div>
+    <div class="kpi"><div class="num">${esc(d.open_care_gaps)}</div><div class="label">Open Care Gaps</div></div>
+    <div class="kpi"><div class="num">${esc(d.pending_next_best_actions)}</div><div class="label">Pending Actions</div></div>
+    <div class="kpi"><div class="num">${esc(d.accepted_next_best_actions)}</div><div class="label">Accepted Actions</div></div>
+    <div class="kpi"><div class="num">${d.avg_handling_time_seconds ? esc(Math.round(d.avg_handling_time_seconds/60)) + 'm' : '-'}</div><div class="label">Avg Handling Time</div></div>
   `;
 }
 
@@ -119,8 +200,8 @@ async function selectMember(memberId) {
 
   workspace.innerHTML = `
     <div class="card">
-      <h2>${member.demographics.first_name} ${member.demographics.last_name} <span class="ai-tag">${member.demographics.plan_type}</span></h2>
-      <p class="muted">Programs: ${(member.demographics.enrolled_programs || []).join(", ") || "None"} · Language: ${member.demographics.language_preference}</p>
+      <h2>${esc(member.demographics.first_name)} ${esc(member.demographics.last_name)} <span class="ai-tag">${esc(member.demographics.plan_type)}</span></h2>
+      <p class="muted">Programs: ${esc((member.demographics.enrolled_programs || []).join(", ") || "None")} · Language: ${esc(member.demographics.language_preference)}</p>
       <button onclick="loadSummary()">✨ Generate AI Summary</button>
       <div id="summary-output"></div>
     </div>
@@ -162,15 +243,15 @@ async function loadSummary() {
     const data = await api(`/members/${currentMemberId}/summary`);
     const s = data.summary;
     out.innerHTML = `
-      <p><strong>${s.headline_risk_reason}</strong></p>
-      <p><strong>Key conditions:</strong> ${(s.key_conditions||[]).join(", ")}</p>
-      <p><strong>Recent events:</strong> ${(s.recent_events||[]).join(", ")}</p>
-      <p><strong>Medication flags:</strong> ${(s.medication_flags||[]).join(", ")}</p>
-      <p><strong>Open care gaps:</strong> ${(s.open_care_gaps||[]).join(", ")}</p>
-      <p><strong>Suggested call focus:</strong> ${s.suggested_call_focus}</p>
+      <p><strong>${esc(s.headline_risk_reason)}</strong></p>
+      <p><strong>Key conditions:</strong> ${esc((s.key_conditions||[]).join(", "))}</p>
+      <p><strong>Recent events:</strong> ${esc((s.recent_events||[]).join(", "))}</p>
+      <p><strong>Medication flags:</strong> ${esc((s.medication_flags||[]).join(", "))}</p>
+      <p><strong>Open care gaps:</strong> ${esc((s.open_care_gaps||[]).join(", "))}</p>
+      <p><strong>Suggested call focus:</strong> ${esc(s.suggested_call_focus)}</p>
     `;
   } catch (e) {
-    out.innerHTML = `<p class="muted">Could not generate summary. Check GROQ_API_KEY is set on the backend. (${e.message})</p>`;
+    out.innerHTML = `<p class="muted">Could not generate summary. Check GROQ_API_KEY is set on the backend. (${esc(e.message)})</p>`;
   }
 }
 
@@ -187,17 +268,17 @@ async function startCallPrep() {
     const data = await api(`/calls/${currentCallId}/call-prep`, { method: "POST" });
     const p = data.prep;
     out.innerHTML = `
-      <p><strong>Purpose:</strong> ${p.purpose_of_call}</p>
+      <p><strong>Purpose:</strong> ${esc(p.purpose_of_call)}</p>
       <p><strong>Recommended questions:</strong></p>
-      <ul>${(p.recommended_questions||[]).map(q => `<li>${q}</li>`).join("")}</ul>
-      <p><strong>Likely concerns:</strong> ${(p.likely_concerns||[]).join(", ")}</p>
-      <p><strong>Est. duration:</strong> ${p.estimated_duration_minutes} min</p>
+      <ul>${(p.recommended_questions||[]).map(q => `<li>${esc(q)}</li>`).join("")}</ul>
+      <p><strong>Likely concerns:</strong> ${esc((p.likely_concerns||[]).join(", "))}</p>
+      <p><strong>Est. duration:</strong> ${esc(p.estimated_duration_minutes)} min</p>
       <h3>Script</h3>
-      <pre>${JSON.stringify(p.call_script, null, 2)}</pre>
-      <p class="muted">call_id = ${currentCallId} (used for documentation step below)</p>
+      <pre>${esc(JSON.stringify(p.call_script, null, 2))}</pre>
+      <p class="muted">call_id = ${esc(currentCallId)} (used for documentation step below)</p>
     `;
   } catch (e) {
-    out.innerHTML = `<p class="muted">Could not generate call prep. (${e.message})</p>`;
+    out.innerHTML = `<p class="muted">Could not generate call prep. (${esc(e.message)})</p>`;
   }
 }
 
@@ -219,15 +300,15 @@ async function generateDocumentation() {
     currentDocId = data.doc_id;
     const d = data.draft;
     out.innerHTML = `
-      <p><strong>Subjective:</strong></p><textarea id="soap-s">${d.soap_subjective||""}</textarea>
-      <p><strong>Objective:</strong></p><textarea id="soap-o">${d.soap_objective||""}</textarea>
-      <p><strong>Assessment:</strong></p><textarea id="soap-a">${d.soap_assessment||""}</textarea>
-      <p><strong>Plan:</strong></p><textarea id="soap-p">${d.soap_plan||""}</textarea>
+      <p><strong>Subjective:</strong></p><textarea id="soap-s">${esc(d.soap_subjective||"")}</textarea>
+      <p><strong>Objective:</strong></p><textarea id="soap-o">${esc(d.soap_objective||"")}</textarea>
+      <p><strong>Assessment:</strong></p><textarea id="soap-a">${esc(d.soap_assessment||"")}</textarea>
+      <p><strong>Plan:</strong></p><textarea id="soap-p">${esc(d.soap_plan||"")}</textarea>
       <button onclick="approveDocumentation()">✅ Approve & Save (Nurse Review)</button>
       <div id="approve-status"></div>
     `;
   } catch (e) {
-    out.innerHTML = `<p class="muted">Could not generate documentation. (${e.message})</p>`;
+    out.innerHTML = `<p class="muted">Could not generate documentation. (${esc(e.message)})</p>`;
   }
 }
 
@@ -263,19 +344,19 @@ async function loadNextBestActions(existingOnly = false) {
     out.innerHTML = actions.map(a => `
       <div class="action-row">
         <div>
-          <strong>${a.action_type}</strong> <span class="badge ${a.priority}">${a.priority}</span>
-          <div class="muted">${a.reasoning || a.description || ""}</div>
+          <strong>${esc(a.action_type)}</strong> <span class="badge ${esc(a.priority)}">${esc(a.priority)}</span>
+          <div class="muted">${esc(a.reasoning || a.description || "")}</div>
         </div>
         <div>
           ${a.status === "pending" || !a.status ? `
             <button onclick="resolveAction(${a.action_id}, 'accepted')">Accept</button>
             <button class="reject" onclick="resolveAction(${a.action_id}, 'rejected')">Reject</button>
-          ` : `<span class="muted">${a.status}</span>`}
+          ` : `<span class="muted">${esc(a.status)}</span>`}
         </div>
       </div>
     `).join("");
   } catch (e) {
-    out.innerHTML = `<p class="muted">Could not load recommendations. (${e.message})</p>`;
+    out.innerHTML = `<p class="muted">Could not load recommendations. (${esc(e.message)})</p>`;
   }
 }
 
@@ -294,14 +375,24 @@ async function loadCareGaps(memberId) {
   if (!data.care_gaps.length) { out.innerHTML = `<p class="muted">No open care gaps.</p>`; return; }
   out.innerHTML = data.care_gaps.map(g => `
     <div class="action-row">
-      <div><strong>${g.gap_type}</strong><div class="muted">${g.measure_name} · due ${g.due_date}</div></div>
-      <span class="badge ${g.priority}">${g.priority}</span>
+      <div><strong>${esc(g.gap_type)}</strong><div class="muted">${esc(g.measure_name)} · due ${esc(g.due_date)}</div></div>
+      <span class="badge ${esc(g.priority)}">${esc(g.priority)}</span>
     </div>
   `).join("");
 }
 
-loadWorklist();
-loadDashboard();
+// ---------- Boot ----------
+if (getAuthHeader()) {
+  document.getElementById("login-gate").style.display = "none";
+  document.getElementById("app-root").style.display = "grid";
+  loadWorklist().catch(() => {});
+  loadDashboard().catch(() => {});
+} else {
+  document.getElementById("login-user").focus();
+}
+document.getElementById("login-pass").addEventListener("keydown", e => {
+  if (e.key === "Enter") doLogin();
+});
 </script>
 </body>
 </html>

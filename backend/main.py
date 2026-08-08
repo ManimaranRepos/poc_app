@@ -7,14 +7,20 @@ Run locally:
 Requires:
     - PostgreSQL running with schema.sql + seed_data.sql loaded
     - GROQ_API_KEY set in the environment (see .env.example)
+    - DEMO_PASSWORD set (protects every /api route with HTTP Basic Auth)
 """
 
 import os
+import time
+import secrets
+from collections import defaultdict, deque
 from datetime import datetime, date
 from typing import Optional, List
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, APIRouter, HTTPException, Depends, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from pydantic import BaseModel
 from dotenv import load_dotenv
 
@@ -23,14 +29,101 @@ import llm
 
 load_dotenv()
 
-app = FastAPI(title="Care Management Assistant POC")
+# =========================================================
+# Config
+# =========================================================
+DEMO_USERNAME = os.environ.get("DEMO_USERNAME", "nurse-demo")
+DEMO_PASSWORD = os.environ.get("DEMO_PASSWORD")  # required - see README
+
+ALLOWED_ORIGINS = [
+    o.strip() for o in os.environ.get(
+        "ALLOWED_ORIGINS", "https://poc-app-frontend.onrender.com"
+    ).split(",") if o.strip()
+]
+
+# Interactive API docs leak the whole schema/endpoint surface to anyone who
+# finds the URL - keep them off unless explicitly enabled for local dev.
+ENABLE_DOCS = os.environ.get("ENABLE_DOCS", "false").lower() == "true"
+
+RATE_LIMIT_REQUESTS = 60   # per RATE_LIMIT_WINDOW_SECONDS, per client IP
+RATE_LIMIT_WINDOW_SECONDS = 60
+
+app = FastAPI(
+    title="Care Management Assistant POC",
+    docs_url="/docs" if ENABLE_DOCS else None,
+    redoc_url="/redoc" if ENABLE_DOCS else None,
+    openapi_url="/openapi.json" if ENABLE_DOCS else None,
+)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # POC only - restrict in production
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=ALLOWED_ORIGINS,
+    allow_methods=["GET", "POST", "PUT"],
+    allow_headers=["Content-Type", "Authorization"],
 )
+
+
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["Strict-Transport-Security"] = "max-age=63072000; includeSubDomains"
+    return response
+
+
+# Simple in-memory per-IP sliding-window rate limit. Good enough for a
+# single-instance POC - caps both brute-force login attempts and runaway
+# LLM API cost from a single source.
+_rate_buckets: dict = defaultdict(deque)
+
+
+@app.middleware("http")
+async def rate_limit(request: Request, call_next):
+    if request.url.path.startswith("/api") and request.url.path != "/api/health":
+        client_ip = request.client.host if request.client else "unknown"
+        now = time.time()
+        bucket = _rate_buckets[client_ip]
+        while bucket and now - bucket[0] > RATE_LIMIT_WINDOW_SECONDS:
+            bucket.popleft()
+        if len(bucket) >= RATE_LIMIT_REQUESTS:
+            return JSONResponse(
+                status_code=429,
+                content={"detail": "Too many requests. Please slow down."},
+            )
+        bucket.append(now)
+    return await call_next(request)
+
+
+# =========================================================
+# Auth - HTTP Basic, required on every /api route except /api/health.
+# Credentials are compared with constant-time comparison to avoid timing
+# side-channels. This is a demo-grade gate (shared credential, no per-user
+# sessions) - enough to keep the app from being openly readable/writable by
+# anyone who finds the URL, not a substitute for real user accounts.
+# =========================================================
+_security = HTTPBasic()
+
+
+def require_auth(credentials: HTTPBasicCredentials = Depends(_security)) -> str:
+    if not DEMO_PASSWORD:
+        raise HTTPException(
+            status_code=500,
+            detail="Server misconfigured: DEMO_PASSWORD is not set.",
+        )
+    valid_user = secrets.compare_digest(credentials.username, DEMO_USERNAME)
+    valid_pass = secrets.compare_digest(credentials.password, DEMO_PASSWORD)
+    if not (valid_user and valid_pass):
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid credentials",
+            headers={"WWW-Authenticate": "Basic"},
+        )
+    return credentials.username
+
+
+router = APIRouter(dependencies=[Depends(require_auth)])
 
 
 # =========================================================
@@ -90,7 +183,7 @@ def get_member_context(member_id: int) -> dict:
 # =========================================================
 # Worklist  (BRD 9.1 - Member Prioritization)
 # =========================================================
-@app.get("/api/worklist")
+@router.get("/api/worklist")
 def get_worklist(nurse_id: Optional[int] = None):
     rows = db.fetch_all(
         """
@@ -113,7 +206,7 @@ def get_worklist(nurse_id: Optional[int] = None):
 # =========================================================
 # Member profile
 # =========================================================
-@app.get("/api/members/{member_id}")
+@router.get("/api/members/{member_id}")
 def get_member(member_id: int):
     return get_member_context(member_id)
 
@@ -121,7 +214,7 @@ def get_member(member_id: int):
 # =========================================================
 # AI Member Summary  (BRD 9.2)
 # =========================================================
-@app.get("/api/members/{member_id}/summary")
+@router.get("/api/members/{member_id}/summary")
 def get_member_summary(member_id: int):
     context = get_member_context(member_id)
     summary = llm.summarize_member(context)
@@ -138,7 +231,7 @@ class CreateCallRequest(BaseModel):
     call_purpose: str
 
 
-@app.post("/api/calls")
+@router.post("/api/calls")
 def create_call(payload: CreateCallRequest):
     row = db.execute_returning(
         """
@@ -151,7 +244,7 @@ def create_call(payload: CreateCallRequest):
     return {"call_id": row["call_id"]}
 
 
-@app.post("/api/calls/{call_id}/call-prep")
+@router.post("/api/calls/{call_id}/call-prep")
 def create_call_prep(call_id: int):
     call = db.fetch_one("SELECT * FROM calls WHERE call_id = %s", (call_id,))
     if not call:
@@ -199,7 +292,7 @@ class TranscriptPayload(BaseModel):
     lines: List[TranscriptLine]
 
 
-@app.post("/api/calls/{call_id}/transcript")
+@router.post("/api/calls/{call_id}/transcript")
 def add_transcript(call_id: int, payload: TranscriptPayload):
     for line in payload.lines:
         db.execute(
@@ -217,7 +310,7 @@ def add_transcript(call_id: int, payload: TranscriptPayload):
 # =========================================================
 # AI Documentation  (BRD 9.7 - SOAP note draft + nurse approval)
 # =========================================================
-@app.post("/api/calls/{call_id}/generate-documentation")
+@router.post("/api/calls/{call_id}/generate-documentation")
 def generate_documentation(call_id: int):
     call = db.fetch_one("SELECT * FROM calls WHERE call_id = %s", (call_id,))
     if not call:
@@ -266,7 +359,7 @@ class ApproveDocumentationRequest(BaseModel):
     nurse_edited: bool = False
 
 
-@app.put("/api/documentation/{doc_id}")
+@router.put("/api/documentation/{doc_id}")
 def approve_documentation(doc_id: int, payload: ApproveDocumentationRequest):
     existing = db.fetch_one("SELECT call_id FROM ai_documentation WHERE doc_id = %s", (doc_id,))
     if not existing:
@@ -300,7 +393,7 @@ def approve_documentation(doc_id: int, payload: ApproveDocumentationRequest):
 # =========================================================
 # Next Best Actions  (BRD 9.8)
 # =========================================================
-@app.post("/api/members/{member_id}/next-best-actions")
+@router.post("/api/members/{member_id}/next-best-actions")
 def create_next_best_actions(member_id: int, call_id: Optional[int] = None):
     context = get_member_context(member_id)
     result = llm.recommend_next_best_actions(context)
@@ -325,7 +418,7 @@ def create_next_best_actions(member_id: int, call_id: Optional[int] = None):
     return {"member_id": member_id, "actions": inserted}
 
 
-@app.get("/api/members/{member_id}/next-best-actions")
+@router.get("/api/members/{member_id}/next-best-actions")
 def list_next_best_actions(member_id: int):
     rows = db.fetch_all(
         "SELECT * FROM next_best_actions WHERE member_id = %s ORDER BY "
@@ -341,7 +434,7 @@ class ResolveActionRequest(BaseModel):
     nurse_id: int
 
 
-@app.put("/api/next-best-actions/{action_id}")
+@router.put("/api/next-best-actions/{action_id}")
 def resolve_action(action_id: int, payload: ResolveActionRequest):
     if payload.status not in ("accepted", "rejected"):
         raise HTTPException(status_code=400, detail="status must be accepted or rejected")
@@ -367,7 +460,7 @@ def resolve_action(action_id: int, payload: ResolveActionRequest):
 # =========================================================
 # Care Gaps  (BRD 9.9 - deterministic, not LLM-based)
 # =========================================================
-@app.get("/api/care-gaps")
+@router.get("/api/care-gaps")
 def get_care_gaps(member_id: Optional[int] = None):
     if member_id:
         rows = db.fetch_all(
@@ -385,7 +478,7 @@ def get_care_gaps(member_id: Optional[int] = None):
 # =========================================================
 # Dashboard  (BRD 9.10)
 # =========================================================
-@app.get("/api/dashboard")
+@router.get("/api/dashboard")
 def get_dashboard():
     calls_completed = db.fetch_one(
         "SELECT COUNT(*) AS count FROM calls WHERE status = 'completed'"
@@ -419,6 +512,9 @@ def get_dashboard():
         "pending_next_best_actions": pending_actions["count"],
         "accepted_next_best_actions": accepted_actions["count"],
     }
+
+
+app.include_router(router)
 
 
 @app.get("/api/health")

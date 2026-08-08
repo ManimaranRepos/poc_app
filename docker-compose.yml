@@ -25,6 +25,10 @@ services:
       DATABASE_URL: postgresql://postgres:postgres@postgres:5432/care_mgmt_poc
       GROQ_API_KEY: ${GROQ_API_KEY}
       GROQ_MODEL: ${GROQ_MODEL:-llama-3.3-70b-versatile}
+      DEMO_USERNAME: ${DEMO_USERNAME:-nurse-demo}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-changeme-local-only}
+      ALLOWED_ORIGINS: http://localhost:5173
+      ENABLE_DOCS: "true"
     ports:
       - "8000:8000"
     depends_on:
