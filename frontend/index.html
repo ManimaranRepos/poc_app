@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Care Management Assistant - POC</title>
+<style>
+  :root {
+    --high: #d64545; --medium: #d99a2b; --low: #3f9142;
+    --bg: #f5f7fa; --card: #ffffff; --text: #1f2937; --muted: #6b7280;
+    --accent: #2563eb;
+  }
+  * { box-sizing: border-box; }
+  body { font-family: -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); margin: 0; }
+  header { background: #111827; color: white; padding: 16px 24px; }
+  header h1 { margin: 0; font-size: 18px; }
+  .layout { display: grid; grid-template-columns: 320px 1fr; gap: 16px; padding: 16px; max-width: 1200px; margin: 0 auto; }
+  .card { background: var(--card); border-radius: 10px; padding: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); margin-bottom: 16px; }
+  .worklist-item { padding: 10px; border-radius: 8px; cursor: pointer; border: 1px solid #e5e7eb; margin-bottom: 8px; }
+  .worklist-item:hover { border-color: var(--accent); }
+  .worklist-item.active { border-color: var(--accent); background: #eff6ff; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; color: white; }
+  .badge.high { background: var(--high); }
+  .badge.medium { background: var(--medium); }
+  .badge.low { background: var(--low); }
+  h2 { font-size: 16px; margin-top: 0; }
+  h3 { font-size: 14px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  button { background: var(--accent); color: white; border: none; padding: 8px 14px; border-radius: 6px; cursor: pointer; font-size: 13px; }
+  button:hover { opacity: 0.9; }
+  button.secondary { background: #e5e7eb; color: var(--text); }
+  button.reject { background: #f3f4f6; color: var(--high); }
+  textarea, input { width: 100%; padding: 8px; border: 1px solid #d1d5db; border-radius: 6px; font-family: inherit; margin-bottom: 8px; }
+  .ai-tag { font-size: 10px; background: #ede9fe; color: #6d28d9; padding: 2px 6px; border-radius: 4px; margin-left: 6px; }
+  .action-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid #f3f4f6; }
+  .muted { color: var(--muted); font-size: 13px; }
+  pre { white-space: pre-wrap; font-size: 13px; background: #f9fafb; padding: 10px; border-radius: 6px; }
+  .kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .kpi { text-align: center; padding: 10px; }
+  .kpi .num { font-size: 22px; font-weight: 700; }
+  .kpi .label { font-size: 11px; color: var(--muted); }
+  .loading { color: var(--muted); font-style: italic; font-size: 13px; }
+</style>
+</head>
+<body>
+
+<header><h1>🩺 AI-Powered Care Management Assistant — POC</h1></header>
+
+<div class="layout">
+  <!-- LEFT: Worklist -->
+  <div>
+    <div class="card">
+      <h2>Worklist</h2>
+      <div id="worklist">Loading...</div>
+    </div>
+    <div class="card">
+      <h2>Dashboard</h2>
+      <div id="dashboard" class="kpis">Loading...</div>
+    </div>
+  </div>
+
+  <!-- RIGHT: Member workspace -->
+  <div id="workspace">
+    <div class="card"><p class="muted">Select a member from the worklist to get started.</p></div>
+  </div>
+</div>
+
+<script>
+// Override with ?api=https://your-backend.onrender.com/api for one-off testing.
+const API = new URLSearchParams(location.search).get("api")
+  || (location.hostname === "localhost" ? "http://localhost:8000/api" : "https://poc-app-backend.onrender.com/api");
+const NURSE_ID = 1; // demo nurse (Jane Whitfield)
+let currentMemberId = null;
+let currentCallId = null;
+let currentDocId = null;
+
+async function api(path, opts = {}) {
+  const res = await fetch(API + path, {
+    headers: { "Content-Type": "application/json" },
+    ...opts,
+  });
+  if (!res.ok) throw new Error(`${path} failed: ${res.status}`);
+  return res.json();
+}
+
+// ---------- Worklist ----------
+async function loadWorklist() {
+  const data = await api("/worklist");
+  const el = document.getElementById("worklist");
+  el.innerHTML = data.worklist.map(m => `
+    <div class="worklist-item" onclick="selectMember(${m.member_id})" id="wl-${m.member_id}">
+      <strong>${m.first_name} ${m.last_name}</strong>
+      <span class="badge ${m.risk_level}">${m.risk_level.toUpperCase()}</span>
+      <div class="muted">${m.reason}</div>
+    </div>
+  `).join("");
+}
+
+async function loadDashboard() {
+  const d = await api("/dashboard");
+  document.getElementById("dashboard").innerHTML = `
+    <div class="kpi"><div class="num">${d.calls_completed}</div><div class="label">Calls Completed</div></div>
+    <div class="kpi"><div class="num">${d.high_risk_members}</div><div class="label">High-Risk Members</div></div>
+    <div class="kpi"><div class="num">${d.open_care_gaps}</div><div class="label">Open Care Gaps</div></div>
+    <div class="kpi"><div class="num">${d.pending_next_best_actions}</div><div class="label">Pending Actions</div></div>
+    <div class="kpi"><div class="num">${d.accepted_next_best_actions}</div><div class="label">Accepted Actions</div></div>
+    <div class="kpi"><div class="num">${d.avg_handling_time_seconds ? Math.round(d.avg_handling_time_seconds/60) + 'm' : '-'}</div><div class="label">Avg Handling Time</div></div>
+  `;
+}
+
+// ---------- Member workspace ----------
+async function selectMember(memberId) {
+  currentMemberId = memberId;
+  document.querySelectorAll(".worklist-item").forEach(el => el.classList.remove("active"));
+  document.getElementById(`wl-${memberId}`).classList.add("active");
+
+  const workspace = document.getElementById("workspace");
+  workspace.innerHTML = `<div class="card"><p class="loading">Loading member profile...</p></div>`;
+
+  const member = await api(`/members/${memberId}`);
+
+  workspace.innerHTML = `
+    <div class="card">
+      <h2>${member.demographics.first_name} ${member.demographics.last_name} <span class="ai-tag">${member.demographics.plan_type}</span></h2>
+      <p class="muted">Programs: ${(member.demographics.enrolled_programs || []).join(", ") || "None"} · Language: ${member.demographics.language_preference}</p>
+      <button onclick="loadSummary()">✨ Generate AI Summary</button>
+      <div id="summary-output"></div>
+    </div>
+
+    <div class="card">
+      <h2>Call Prep <span class="ai-tag">AI-generated</span></h2>
+      <input id="call-purpose" placeholder="Call purpose (e.g. Post-discharge follow-up)" value="Outreach call" />
+      <button onclick="startCallPrep()">📋 Generate Call Prep + Script</button>
+      <div id="prep-output"></div>
+    </div>
+
+    <div class="card">
+      <h2>Documentation <span class="ai-tag">AI draft → nurse approves</span></h2>
+      <textarea id="transcript-input" rows="4" placeholder="Paste or type call transcript here (nurse: ... / member: ...)"></textarea>
+      <button onclick="generateDocumentation()">📝 Generate SOAP Note Draft</button>
+      <div id="doc-output"></div>
+    </div>
+
+    <div class="card">
+      <h2>Next Best Actions <span class="ai-tag">AI-recommended</span></h2>
+      <button onclick="loadNextBestActions()">🎯 Get / Refresh Recommendations</button>
+      <div id="nba-output"></div>
+    </div>
+
+    <div class="card">
+      <h2>Care Gaps</h2>
+      <div id="gaps-output">Loading...</div>
+    </div>
+  `;
+
+  loadCareGaps(memberId);
+  loadNextBestActions(true); // load existing without regenerating
+}
+
+async function loadSummary() {
+  const out = document.getElementById("summary-output");
+  out.innerHTML = `<p class="loading">Calling LLM for summary...</p>`;
+  try {
+    const data = await api(`/members/${currentMemberId}/summary`);
+    const s = data.summary;
+    out.innerHTML = `
+      <p><strong>${s.headline_risk_reason}</strong></p>
+      <p><strong>Key conditions:</strong> ${(s.key_conditions||[]).join(", ")}</p>
+      <p><strong>Recent events:</strong> ${(s.recent_events||[]).join(", ")}</p>
+      <p><strong>Medication flags:</strong> ${(s.medication_flags||[]).join(", ")}</p>
+      <p><strong>Open care gaps:</strong> ${(s.open_care_gaps||[]).join(", ")}</p>
+      <p><strong>Suggested call focus:</strong> ${s.suggested_call_focus}</p>
+    `;
+  } catch (e) {
+    out.innerHTML = `<p class="muted">Could not generate summary. Check GROQ_API_KEY is set on the backend. (${e.message})</p>`;
+  }
+}
+
+async function startCallPrep() {
+  const purpose = document.getElementById("call-purpose").value;
+  const out = document.getElementById("prep-output");
+  out.innerHTML = `<p class="loading">Creating call + generating prep...</p>`;
+  try {
+    const call = await api("/calls", {
+      method: "POST",
+      body: JSON.stringify({ member_id: currentMemberId, nurse_id: NURSE_ID, call_type: "outreach", call_purpose: purpose }),
+    });
+    currentCallId = call.call_id;
+    const data = await api(`/calls/${currentCallId}/call-prep`, { method: "POST" });
+    const p = data.prep;
+    out.innerHTML = `
+      <p><strong>Purpose:</strong> ${p.purpose_of_call}</p>
+      <p><strong>Recommended questions:</strong></p>
+      <ul>${(p.recommended_questions||[]).map(q => `<li>${q}</li>`).join("")}</ul>
+      <p><strong>Likely concerns:</strong> ${(p.likely_concerns||[]).join(", ")}</p>
+      <p><strong>Est. duration:</strong> ${p.estimated_duration_minutes} min</p>
+      <h3>Script</h3>
+      <pre>${JSON.stringify(p.call_script, null, 2)}</pre>
+      <p class="muted">call_id = ${currentCallId} (used for documentation step below)</p>
+    `;
+  } catch (e) {
+    out.innerHTML = `<p class="muted">Could not generate call prep. (${e.message})</p>`;
+  }
+}
+
+async function generateDocumentation() {
+  const out = document.getElementById("doc-output");
+  if (!currentCallId) { out.innerHTML = `<p class="muted">Generate call prep first (creates the call record).</p>`; return; }
+  const transcriptText = document.getElementById("transcript-input").value.trim();
+
+  out.innerHTML = `<p class="loading">Drafting SOAP note...</p>`;
+  try {
+    if (transcriptText) {
+      const lines = transcriptText.split("\n").filter(Boolean).map((t, i) => {
+        const [speaker, ...rest] = t.split(":");
+        return { speaker: speaker.trim().toLowerCase(), line_order: i + 1, text: rest.join(":").trim() };
+      });
+      await api(`/calls/${currentCallId}/transcript`, { method: "POST", body: JSON.stringify({ lines }) });
+    }
+    const data = await api(`/calls/${currentCallId}/generate-documentation`, { method: "POST" });
+    currentDocId = data.doc_id;
+    const d = data.draft;
+    out.innerHTML = `
+      <p><strong>Subjective:</strong></p><textarea id="soap-s">${d.soap_subjective||""}</textarea>
+      <p><strong>Objective:</strong></p><textarea id="soap-o">${d.soap_objective||""}</textarea>
+      <p><strong>Assessment:</strong></p><textarea id="soap-a">${d.soap_assessment||""}</textarea>
+      <p><strong>Plan:</strong></p><textarea id="soap-p">${d.soap_plan||""}</textarea>
+      <button onclick="approveDocumentation()">✅ Approve & Save (Nurse Review)</button>
+      <div id="approve-status"></div>
+    `;
+  } catch (e) {
+    out.innerHTML = `<p class="muted">Could not generate documentation. (${e.message})</p>`;
+  }
+}
+
+async function approveDocumentation() {
+  const status = document.getElementById("approve-status");
+  await api(`/documentation/${currentDocId}`, {
+    method: "PUT",
+    body: JSON.stringify({
+      soap_subjective: document.getElementById("soap-s").value,
+      soap_objective: document.getElementById("soap-o").value,
+      soap_assessment: document.getElementById("soap-a").value,
+      soap_plan: document.getElementById("soap-p").value,
+      nurse_id: NURSE_ID,
+      nurse_edited: true,
+    }),
+  });
+  status.innerHTML = `<p class="muted">✅ Approved and saved to the system of record.</p>`;
+}
+
+async function loadNextBestActions(existingOnly = false) {
+  const out = document.getElementById("nba-output");
+  out.innerHTML = `<p class="loading">${existingOnly ? "Loading" : "Generating"} recommendations...</p>`;
+  try {
+    let actions;
+    if (existingOnly) {
+      const data = await api(`/members/${currentMemberId}/next-best-actions`);
+      actions = data.actions;
+      if (!actions.length) { out.innerHTML = `<p class="muted">No recommendations yet. Click the button to generate.</p>`; return; }
+    } else {
+      const data = await api(`/members/${currentMemberId}/next-best-actions`, { method: "POST" });
+      actions = data.actions;
+    }
+    out.innerHTML = actions.map(a => `
+      <div class="action-row">
+        <div>
+          <strong>${a.action_type}</strong> <span class="badge ${a.priority}">${a.priority}</span>
+          <div class="muted">${a.reasoning || a.description || ""}</div>
+        </div>
+        <div>
+          ${a.status === "pending" || !a.status ? `
+            <button onclick="resolveAction(${a.action_id}, 'accepted')">Accept</button>
+            <button class="reject" onclick="resolveAction(${a.action_id}, 'rejected')">Reject</button>
+          ` : `<span class="muted">${a.status}</span>`}
+        </div>
+      </div>
+    `).join("");
+  } catch (e) {
+    out.innerHTML = `<p class="muted">Could not load recommendations. (${e.message})</p>`;
+  }
+}
+
+async function resolveAction(actionId, status) {
+  await api(`/next-best-actions/${actionId}`, {
+    method: "PUT",
+    body: JSON.stringify({ status, nurse_id: NURSE_ID }),
+  });
+  loadNextBestActions(true);
+  loadDashboard();
+}
+
+async function loadCareGaps(memberId) {
+  const data = await api(`/care-gaps?member_id=${memberId}`);
+  const out = document.getElementById("gaps-output");
+  if (!data.care_gaps.length) { out.innerHTML = `<p class="muted">No open care gaps.</p>`; return; }
+  out.innerHTML = data.care_gaps.map(g => `
+    <div class="action-row">
+      <div><strong>${g.gap_type}</strong><div class="muted">${g.measure_name} · due ${g.due_date}</div></div>
+      <span class="badge ${g.priority}">${g.priority}</span>
+    </div>
+  `).join("");
+}
+
+loadWorklist();
+loadDashboard();
+</script>
+</body>
+</html>
