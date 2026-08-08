@@ -1,0 +1,70 @@
+{
+  "resourceType": "Bundle",
+  "type": "collection",
+  "meta": { "tag": [{ "system": "http://example.org/tags", "code": "synthetic-test-data" }] },
+  "entry": [
+    {
+      "resource": {
+        "resourceType": "Patient",
+        "id": "noah-bennett-synthetic",
+        "name": [{ "given": ["Noah"], "family": "Bennett" }],
+        "gender": "male",
+        "birthDate": "2016-11-05",
+        "address": [
+          { "line": ["88 Birchwood Ln"], "city": "Austin", "state": "TX", "postalCode": "78701" }
+        ],
+        "communication": [{ "language": { "text": "English" } }]
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Coverage",
+        "id": "cov-noah-bennett",
+        "status": "active",
+        "type": { "text": "Commercial" },
+        "beneficiary": { "reference": "Patient/noah-bennett-synthetic" }
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Condition",
+        "id": "cond-noah-1",
+        "subject": { "reference": "Patient/noah-bennett-synthetic" },
+        "clinicalStatus": { "coding": [{ "code": "active" }] },
+        "code": {
+          "coding": [
+            { "system": "http://hl7.org/fhir/sid/icd-10-cm", "code": "J45.20", "display": "Mild intermittent asthma, uncomplicated" }
+          ],
+          "text": "Mild intermittent asthma, uncomplicated"
+        },
+        "onsetDateTime": "2019-06-10"
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "MedicationRequest",
+        "id": "med-noah-1",
+        "status": "active",
+        "subject": { "reference": "Patient/noah-bennett-synthetic" },
+        "medicationCodeableConcept": {
+          "coding": [{ "system": "http://www.nlm.nih.gov/research/umls/rxnorm", "code": "746763", "display": "Albuterol 90 MCG Inhaler" }],
+          "text": "Albuterol 90 MCG Inhaler"
+        },
+        "dosageInstruction": [{ "text": "2 puffs every 4-6 hours as needed for wheezing" }],
+        "authoredOn": "2026-07-15"
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Encounter",
+        "id": "enc-noah-1",
+        "status": "finished",
+        "class": { "code": "EMER", "display": "emergency" },
+        "subject": { "reference": "Patient/noah-bennett-synthetic" },
+        "serviceProvider": { "display": "Dell Children's Medical Center - Emergency Dept" },
+        "period": { "start": "2026-07-30", "end": "2026-07-30" },
+        "reasonCode": [{ "text": "Acute asthma exacerbation, discharged with updated action plan" }]
+      }
+    }
+  ]
+}

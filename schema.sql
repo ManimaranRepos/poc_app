@@ -37,6 +37,7 @@ CREATE TABLE members (
     pcp_name             VARCHAR(150),
     plan_type            VARCHAR(50),         -- e.g. Medicare Advantage, Medicaid, Commercial
     enrolled_programs    TEXT[],              -- e.g. {'Diabetes Management','CHF Program'}
+    source_system        VARCHAR(50) DEFAULT 'seed_data', -- seed_data, fhir_sync, etc.
     created_at           TIMESTAMP DEFAULT now()
 );
 

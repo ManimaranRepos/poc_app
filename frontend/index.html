@@ -407,7 +407,7 @@ function renderWorklist(worklist) {
           <strong>${esc(m.first_name)} ${esc(m.last_name)}</strong>
           <span class="badge ${esc(m.risk_level)}">${esc((m.risk_level || "").toUpperCase())}</span>
         </div>
-        <div class="muted">${esc(m.reason)}</div>
+        <div class="muted">${esc(m.reason)}${m.source_system === "fhir_sync" ? ' <span class="ai-tag">🔗 FHIR</span>' : ""}</div>
       </div>
     </div>
   `).join("");
@@ -444,7 +444,7 @@ async function selectMember(memberId) {
   workspace.innerHTML = `
     <div class="card">
       <div class="card-header">
-        <h2>${esc(member.demographics.first_name)} ${esc(member.demographics.last_name)} <span class="ai-tag">${esc(member.demographics.plan_type)}</span></h2>
+        <h2>${esc(member.demographics.first_name)} ${esc(member.demographics.last_name)} <span class="ai-tag">${esc(member.demographics.plan_type)}</span>${member.demographics.source_system === "fhir_sync" ? ' <span class="ai-tag">🔗 Synced from FHIR</span>' : ""}</h2>
       </div>
       <p class="muted">Programs: ${esc((member.demographics.enrolled_programs || []).join(", ") || "None")} · Language: ${esc(member.demographics.language_preference)}</p>
       <button onclick="loadSummary()">✨ Generate AI Summary</button>

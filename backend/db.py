@@ -70,3 +70,13 @@ def execute_returning(query: str, params: tuple = ()):
     with get_cursor(commit=True) as cur:
         cur.execute(query, params)
         return cur.fetchone()
+
+
+def ensure_schema():
+    """Idempotent, additive-only schema fixups so new columns don't require
+    a manual psql/DBeaver session against the deployed database."""
+    with get_cursor(commit=True) as cur:
+        cur.execute(
+            "ALTER TABLE members ADD COLUMN IF NOT EXISTS "
+            "source_system VARCHAR(50) DEFAULT 'seed_data'"
+        )

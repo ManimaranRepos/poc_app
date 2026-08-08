@@ -26,6 +26,7 @@ from dotenv import load_dotenv
 
 import db
 import llm
+import fhir_import
 
 load_dotenv()
 
@@ -126,6 +127,11 @@ def require_auth(credentials: HTTPBasicCredentials = Depends(_security)) -> str:
 router = APIRouter(dependencies=[Depends(require_auth)])
 
 
+@app.on_event("startup")
+def _startup():
+    db.ensure_schema()
+
+
 # =========================================================
 # Shared helper: assemble structured member context for prompts
 # =========================================================
@@ -170,6 +176,7 @@ def get_member_context(member_id: int) -> dict:
             "language_preference": member["language_preference"],
             "plan_type": member["plan_type"],
             "enrolled_programs": member["enrolled_programs"],
+            "source_system": member["source_system"],
         },
         "conditions": conditions,
         "admissions": admissions,
@@ -187,7 +194,7 @@ def get_member_context(member_id: int) -> dict:
 def get_worklist(nurse_id: Optional[int] = None):
     rows = db.fetch_all(
         """
-        SELECT m.member_id, m.first_name, m.last_name, m.plan_type,
+        SELECT m.member_id, m.first_name, m.last_name, m.plan_type, m.source_system,
                r.overall_risk_score, r.risk_level, r.reason
         FROM members m
         JOIN LATERAL (
@@ -201,6 +208,23 @@ def get_worklist(nurse_id: Optional[int] = None):
         """
     )
     return {"worklist": rows}
+
+
+# =========================================================
+# FHIR sync - imports a synthetic HL7 FHIR R4 Bundle (Patient, Condition,
+# MedicationRequest, Encounter, Coverage resources) as a new member. See
+# fhir_import.py and fhir_samples/ for the synthetic patients used in the
+# demo. No real patient data is ever accepted or expected here.
+# =========================================================
+@router.post("/api/fhir/import")
+def import_fhir(bundle: dict):
+    if bundle.get("resourceType") != "Bundle":
+        raise HTTPException(status_code=400, detail="Expected a FHIR Bundle resource")
+    try:
+        result = fhir_import.import_fhir_bundle(bundle)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    return result
 
 
 # =========================================================

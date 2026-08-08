@@ -100,7 +100,34 @@ backend, and the static frontend in one go.
 6. Free-tier services spin down after ~15 min idle — the first request after a gap
    takes ~30-50s to wake up. Free Postgres expires after 90 days.
 
-## 4. Try it
+## 4. Simulate a FHIR-connected EHR (synthetic data only)
+
+`POST /api/fhir/import` accepts a synthetic HL7 FHIR R4 Bundle (`Patient`,
+`Condition`, `MedicationRequest`, `Encounter`, `Coverage` resources) and maps
+it into a new member — the same resource shapes a real SMART-on-FHIR
+integration against Epic/Cerner/Athenahealth would return. Three hand-authored
+synthetic patients are in `fhir_samples/`. No real patient data is used or
+expected anywhere in this flow.
+
+```bash
+curl -u nurse-demo:<DEMO_PASSWORD> \
+  -X POST https://poc-app-backend.onrender.com/api/fhir/import \
+  -H "Content-Type: application/json" \
+  --data @fhir_samples/patient_diabetes_ckd.json
+```
+
+Repeat for `patient_pediatric_asthma.json` and `patient_maternity.json`.
+Imported members show a "🔗 FHIR" tag in the worklist and get a baseline
+heuristic risk score (`fhir_import.py`) since no real risk model runs on
+synthetic-only data — everything downstream (AI summary, call prep, next
+best actions) works on them exactly like the seeded members.
+
+**What this is not:** a real EHR connection would additionally require a
+BAA with the EHR vendor, OAuth2/SMART-on-FHIR app registration, and moving
+this whole app out of "demo-grade" mode (see the Security section above) —
+none of which applies here since every bundle is fictional.
+
+## 5. Try it
 
 1. Click a member in the worklist (Maria Lopez is the highest-risk demo scenario — recent
    CHF admission, unfilled diuretic, no PCP follow-up).
@@ -131,10 +158,12 @@ poc_app/
 ├── render.yaml            (Render Blueprint: Postgres + backend + static frontend)
 ├── schema.sql            (copy of the design doc's schema)
 ├── seed_data.sql          (copy of the design doc's seed data)
+├── fhir_samples/           (synthetic FHIR R4 Bundles for the /api/fhir/import demo)
 ├── backend/
 │   ├── main.py              (FastAPI app, all endpoints)
 │   ├── db.py                  (Postgres connection pool)
 │   ├── llm.py                   (Groq calls + prompt templates)
+│   ├── fhir_import.py             (maps a FHIR Bundle into this schema)
 │   ├── requirements.txt
 │   ├── Dockerfile
 │   └── .env.example

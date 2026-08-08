@@ -1,0 +1,114 @@
+{
+  "resourceType": "Bundle",
+  "type": "collection",
+  "meta": { "tag": [{ "system": "http://example.org/tags", "code": "synthetic-test-data" }] },
+  "entry": [
+    {
+      "resource": {
+        "resourceType": "Patient",
+        "id": "angela-torres-synthetic",
+        "name": [{ "given": ["Angela"], "family": "Torres" }],
+        "gender": "female",
+        "birthDate": "1970-03-12",
+        "address": [
+          { "line": ["245 Sequoia Dr"], "city": "Sacramento", "state": "CA", "postalCode": "95814" }
+        ],
+        "communication": [{ "language": { "text": "English" } }]
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Coverage",
+        "id": "cov-angela-torres",
+        "status": "active",
+        "type": { "text": "Medicaid" },
+        "beneficiary": { "reference": "Patient/angela-torres-synthetic" }
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Condition",
+        "id": "cond-angela-1",
+        "subject": { "reference": "Patient/angela-torres-synthetic" },
+        "clinicalStatus": { "coding": [{ "code": "active" }] },
+        "code": {
+          "coding": [
+            { "system": "http://hl7.org/fhir/sid/icd-10-cm", "code": "E11.9", "display": "Type 2 diabetes mellitus without complications" }
+          ],
+          "text": "Type 2 diabetes mellitus without complications"
+        },
+        "onsetDateTime": "2016-04-02"
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Condition",
+        "id": "cond-angela-2",
+        "subject": { "reference": "Patient/angela-torres-synthetic" },
+        "clinicalStatus": { "coding": [{ "code": "active" }] },
+        "code": {
+          "coding": [
+            { "system": "http://hl7.org/fhir/sid/icd-10-cm", "code": "N18.3", "display": "Chronic kidney disease, stage 3 (moderate)" }
+          ],
+          "text": "Chronic kidney disease, stage 3 (moderate)"
+        },
+        "onsetDateTime": "2022-01-15"
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Condition",
+        "id": "cond-angela-3",
+        "subject": { "reference": "Patient/angela-torres-synthetic" },
+        "clinicalStatus": { "coding": [{ "code": "active" }] },
+        "code": {
+          "coding": [
+            { "system": "http://hl7.org/fhir/sid/icd-10-cm", "code": "I10", "display": "Essential (primary) hypertension" }
+          ],
+          "text": "Essential (primary) hypertension"
+        },
+        "onsetDateTime": "2015-09-01"
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "MedicationRequest",
+        "id": "med-angela-1",
+        "status": "active",
+        "subject": { "reference": "Patient/angela-torres-synthetic" },
+        "medicationCodeableConcept": {
+          "coding": [{ "system": "http://www.nlm.nih.gov/research/umls/rxnorm", "code": "861007", "display": "Metformin 500 MG" }],
+          "text": "Metformin 500 MG"
+        },
+        "dosageInstruction": [{ "text": "500 mg twice daily" }],
+        "authoredOn": "2026-07-01"
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "MedicationRequest",
+        "id": "med-angela-2",
+        "status": "active",
+        "subject": { "reference": "Patient/angela-torres-synthetic" },
+        "medicationCodeableConcept": {
+          "coding": [{ "system": "http://www.nlm.nih.gov/research/umls/rxnorm", "code": "314077", "display": "Lisinopril 20 MG" }],
+          "text": "Lisinopril 20 MG"
+        },
+        "dosageInstruction": [{ "text": "20 mg once daily" }],
+        "authoredOn": "2026-07-01"
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Encounter",
+        "id": "enc-angela-1",
+        "status": "finished",
+        "class": { "code": "AMB", "display": "ambulatory" },
+        "subject": { "reference": "Patient/angela-torres-synthetic" },
+        "serviceProvider": { "display": "Sacramento Valley Medical Group" },
+        "period": { "start": "2026-07-28", "end": "2026-07-28" },
+        "reasonCode": [{ "text": "Diabetes follow-up; elevated creatinine noted, nephrology referral pending" }]
+      }
+    }
+  ]
+}

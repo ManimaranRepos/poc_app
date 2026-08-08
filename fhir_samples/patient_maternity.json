@@ -1,0 +1,70 @@
+{
+  "resourceType": "Bundle",
+  "type": "collection",
+  "meta": { "tag": [{ "system": "http://example.org/tags", "code": "synthetic-test-data" }] },
+  "entry": [
+    {
+      "resource": {
+        "resourceType": "Patient",
+        "id": "priya-sharma-synthetic",
+        "name": [{ "given": ["Priya"], "family": "Sharma" }],
+        "gender": "female",
+        "birthDate": "1994-02-20",
+        "address": [
+          { "line": ["12 Magnolia Ct"], "city": "Newark", "state": "NJ", "postalCode": "07102" }
+        ],
+        "communication": [{ "language": { "text": "English" } }]
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Coverage",
+        "id": "cov-priya-sharma",
+        "status": "active",
+        "type": { "text": "Medicaid" },
+        "beneficiary": { "reference": "Patient/priya-sharma-synthetic" }
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Condition",
+        "id": "cond-priya-1",
+        "subject": { "reference": "Patient/priya-sharma-synthetic" },
+        "clinicalStatus": { "coding": [{ "code": "active" }] },
+        "code": {
+          "coding": [
+            { "system": "http://hl7.org/fhir/sid/icd-10-cm", "code": "F53.0", "display": "Postpartum depression, mild" }
+          ],
+          "text": "Postpartum depression, mild"
+        },
+        "onsetDateTime": "2026-07-01"
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "MedicationRequest",
+        "id": "med-priya-1",
+        "status": "active",
+        "subject": { "reference": "Patient/priya-sharma-synthetic" },
+        "medicationCodeableConcept": {
+          "coding": [{ "system": "http://www.nlm.nih.gov/research/umls/rxnorm", "code": "312940", "display": "Sertraline 50 MG" }],
+          "text": "Sertraline 50 MG"
+        },
+        "dosageInstruction": [{ "text": "50 mg once daily" }],
+        "authoredOn": "2026-07-20"
+      }
+    },
+    {
+      "resource": {
+        "resourceType": "Encounter",
+        "id": "enc-priya-1",
+        "status": "finished",
+        "class": { "code": "AMB", "display": "ambulatory" },
+        "subject": { "reference": "Patient/priya-sharma-synthetic" },
+        "serviceProvider": { "display": "Newark Community Health Center" },
+        "period": { "start": "2026-06-15", "end": "2026-06-15" },
+        "reasonCode": [{ "text": "Postpartum discharge visit; postpartum depression screening positive (EPDS)" }]
+      }
+    }
+  ]
+}
