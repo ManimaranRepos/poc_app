@@ -245,6 +245,15 @@ def get_member_summary(member_id: int):
     return {"member_id": member_id, "summary": summary}
 
 
+@router.delete("/api/members/{member_id}")
+def delete_member(member_id: int):
+    existing = db.fetch_one("SELECT member_id FROM members WHERE member_id = %s", (member_id,))
+    if not existing:
+        raise HTTPException(status_code=404, detail="Member not found")
+    db.execute("DELETE FROM members WHERE member_id = %s", (member_id,))
+    return {"member_id": member_id, "status": "deleted"}
+
+
 # =========================================================
 # Calls  (BRD 9.3 / 9.4 - Call Prep + Script)
 # =========================================================
