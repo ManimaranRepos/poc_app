@@ -217,7 +217,7 @@ def import_fhir_bundle(bundle: dict) -> dict:
         INSERT INTO risk_scores
             (member_id, readmission_risk, medication_adherence_risk, overall_risk_score,
              risk_level, reason, model_version)
-        VALUES (%s, %s, %s, %s, %s, %s, 'fhir-import-heuristic-v1')
+        VALUES (%s, %s, %s, %s, %s, %s, 'fhir-import-v1')
         """,
         (member_id, score, 50.0, score, risk_level, reason),
     )
