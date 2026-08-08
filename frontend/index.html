@@ -2,52 +2,273 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="color-scheme" content="light dark" />
 <title>Care Management Assistant - POC</title>
 <style>
   :root {
-    --high: #d64545; --medium: #d99a2b; --low: #3f9142;
-    --bg: #f5f7fa; --card: #ffffff; --text: #1f2937; --muted: #6b7280;
-    --accent: #2563eb;
+    --bg: #f1f4f9;
+    --surface: #ffffff;
+    --surface-alt: #f8fafc;
+    --border: #e3e8f0;
+    --text: #0f172a;
+    --text-muted: #5b6576;
+    --text-subtle: #93a0b4;
+    --accent: #4f46e5;
+    --accent-hover: #4338ca;
+    --accent-soft: #eef0ff;
+    --accent-contrast: #ffffff;
+    --high: #dc2626;
+    --high-soft: #fee2e2;
+    --medium: #b45309;
+    --medium-soft: #fef3c7;
+    --low: #15803d;
+    --low-soft: #dcfce7;
+    --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+    --shadow-md: 0 4px 14px rgba(15, 23, 42, 0.08);
+    --radius-lg: 14px;
+    --radius-md: 10px;
+    --radius-sm: 7px;
+    color-scheme: light;
   }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0a0f1c;
+      --surface: #121a2c;
+      --surface-alt: #0e1524;
+      --border: #22304a;
+      --text: #e7ebf3;
+      --text-muted: #93a0b8;
+      --text-subtle: #5f6c84;
+      --accent: #818cf8;
+      --accent-hover: #a5b4fc;
+      --accent-soft: #1c1f3d;
+      --accent-contrast: #0a0f1c;
+      --high: #f87171;
+      --high-soft: #3a1414;
+      --medium: #fbbf24;
+      --medium-soft: #3a2c0c;
+      --low: #4ade80;
+      --low-soft: #10301c;
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+      --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.45);
+      color-scheme: dark;
+    }
+  }
+
   * { box-sizing: border-box; }
-  body { font-family: -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); margin: 0; }
-  header { background: #111827; color: white; padding: 16px 24px; }
-  header h1 { margin: 0; font-size: 18px; }
-  .layout { display: grid; grid-template-columns: 320px 1fr; gap: 16px; padding: 16px; max-width: 1200px; margin: 0 auto; }
-  .card { background: var(--card); border-radius: 10px; padding: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); margin-bottom: 16px; }
-  .worklist-item { padding: 10px; border-radius: 8px; cursor: pointer; border: 1px solid #e5e7eb; margin-bottom: 8px; }
-  .worklist-item:hover { border-color: var(--accent); }
-  .worklist-item.active { border-color: var(--accent); background: #eff6ff; }
-  .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; color: white; }
-  .badge.high { background: var(--high); }
-  .badge.medium { background: var(--medium); }
-  .badge.low { background: var(--low); }
-  h2 { font-size: 16px; margin-top: 0; }
-  h3 { font-size: 14px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
-  button { background: var(--accent); color: white; border: none; padding: 8px 14px; border-radius: 6px; cursor: pointer; font-size: 13px; }
-  button:hover { opacity: 0.9; }
-  button.secondary { background: #e5e7eb; color: var(--text); }
-  button.reject { background: #f3f4f6; color: var(--high); }
-  textarea, input { width: 100%; padding: 8px; border: 1px solid #d1d5db; border-radius: 6px; font-family: inherit; margin-bottom: 8px; }
-  .ai-tag { font-size: 10px; background: #ede9fe; color: #6d28d9; padding: 2px 6px; border-radius: 4px; margin-left: 6px; }
-  .action-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid #f3f4f6; }
-  .muted { color: var(--muted); font-size: 13px; }
-  pre { white-space: pre-wrap; font-size: 13px; background: #f9fafb; padding: 10px; border-radius: 6px; }
-  .kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-  .kpi { text-align: center; padding: 10px; }
-  .kpi .num { font-size: 22px; font-weight: 700; }
-  .kpi .label { font-size: 11px; color: var(--muted); }
-  .loading { color: var(--muted); font-style: italic; font-size: 13px; }
-  .error-text { color: var(--high); font-size: 13px; }
-  #login-gate { max-width: 340px; margin: 80px auto; }
+
+  body {
+    font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    margin: 0;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  a { color: var(--accent); }
+
+  /* ---------- Header ---------- */
+  header {
+    background: linear-gradient(120deg, #0f172a, #1e2450 65%, #312e81);
+    color: #f3f4f9;
+    padding: 14px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    box-shadow: var(--shadow-md);
+    position: sticky;
+    top: 0;
+    z-index: 20;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .brand-mark {
+    width: 34px; height: 34px; border-radius: 10px;
+    background: rgba(255, 255, 255, 0.12);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 17px;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+  }
+  .brand-text h1 { margin: 0; font-size: 15px; font-weight: 650; letter-spacing: 0.01em; }
+  .brand-text p { margin: 1px 0 0; font-size: 11.5px; color: #b7c0e0; }
+  #signout-btn {
+    background: rgba(255, 255, 255, 0.08);
+    color: #e5e9f7;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    font-size: 12px;
+    padding: 7px 12px;
+  }
+  #signout-btn:hover { background: rgba(255, 255, 255, 0.16); }
+
+  /* ---------- Layout ---------- */
+  .layout {
+    display: grid;
+    grid-template-columns: 320px 1fr;
+    gap: 18px;
+    padding: 20px;
+    max-width: 1240px;
+    margin: 0 auto;
+    align-items: start;
+  }
+  @media (max-width: 780px) {
+    .layout { grid-template-columns: 1fr; padding: 14px; }
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 18px;
+    box-shadow: var(--shadow-sm);
+    margin-bottom: 16px;
+  }
+  .card-header {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 10px; margin-bottom: 12px;
+  }
+  .card-title { display: flex; align-items: center; gap: 8px; margin: 0; }
+
+  h2 { font-size: 15px; margin: 0; font-weight: 650; letter-spacing: 0.005em; }
+  h3.section-label {
+    font-size: 11px; color: var(--text-subtle); text-transform: uppercase;
+    letter-spacing: 0.07em; font-weight: 700; margin: 14px 0 6px;
+  }
+
+  /* ---------- Worklist ---------- */
+  .worklist-item {
+    display: flex; align-items: flex-start; gap: 10px;
+    padding: 10px; border-radius: var(--radius-md); cursor: pointer;
+    border: 1px solid transparent; margin-bottom: 6px;
+    transition: background 0.12s ease, border-color 0.12s ease;
+  }
+  .worklist-item:hover { background: var(--surface-alt); border-color: var(--border); }
+  .worklist-item.active {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+  }
+  .avatar {
+    flex: none; width: 34px; height: 34px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px; font-weight: 700; color: white;
+  }
+  .avatar.high { background: var(--high); }
+  .avatar.medium { background: var(--medium); }
+  .avatar.low { background: var(--low); }
+  .worklist-item-body { min-width: 0; flex: 1; }
+  .worklist-item-name { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  .worklist-item-name strong { font-size: 13.5px; font-weight: 650; }
+
+  .badge {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 3px 9px; border-radius: 999px; font-size: 10.5px; font-weight: 700;
+    letter-spacing: 0.03em; white-space: nowrap;
+  }
+  .badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .badge.high { background: var(--high-soft); color: var(--high); }
+  .badge.medium { background: var(--medium-soft); color: var(--medium); }
+  .badge.low { background: var(--low-soft); color: var(--low); }
+
+  /* ---------- Dashboard KPIs ---------- */
+  .kpis { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .kpi {
+    text-align: left; padding: 12px; border-radius: var(--radius-md);
+    background: var(--surface-alt); border: 1px solid var(--border);
+  }
+  .kpi .num { font-size: 21px; font-weight: 750; letter-spacing: -0.01em; }
+  .kpi .label { font-size: 10.5px; color: var(--text-muted); margin-top: 2px; }
+
+  /* ---------- Buttons ---------- */
+  button {
+    background: var(--accent); color: var(--accent-contrast); border: none;
+    padding: 9px 15px; border-radius: var(--radius-sm); cursor: pointer;
+    font-size: 13px; font-weight: 600; letter-spacing: 0.002em;
+    transition: background 0.12s ease, transform 0.05s ease, box-shadow 0.12s ease;
+  }
+  button:hover { background: var(--accent-hover); }
+  button:active { transform: translateY(1px); }
+  button.secondary { background: var(--surface-alt); color: var(--text); border: 1px solid var(--border); }
+  button.secondary:hover { background: var(--border); }
+  button.reject { background: transparent; color: var(--high); border: 1px solid var(--high-soft); }
+  button.reject:hover { background: var(--high-soft); }
+
+  /* ---------- Forms ---------- */
+  textarea, input {
+    width: 100%; padding: 9px 11px; border: 1px solid var(--border);
+    border-radius: var(--radius-sm); font-family: inherit; font-size: 13px;
+    margin-bottom: 10px; background: var(--surface); color: var(--text);
+  }
+  textarea:focus, input:focus {
+    outline: none; border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+  }
+  textarea { min-height: 74px; resize: vertical; }
+  #doc-output textarea { min-height: 64px; }
+
+  .ai-tag {
+    font-size: 10px; font-weight: 700; background: var(--accent-soft); color: var(--accent);
+    padding: 2px 7px; border-radius: 5px; margin-left: 4px; letter-spacing: 0.02em;
+  }
+
+  .action-row {
+    display: flex; justify-content: space-between; align-items: center;
+    gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--border);
+  }
+  .action-row:last-child { border-bottom: none; }
+
+  .muted { color: var(--text-muted); font-size: 13px; line-height: 1.5; }
+  pre {
+    white-space: pre-wrap; font-size: 12.5px; background: var(--surface-alt);
+    border: 1px solid var(--border); padding: 12px; border-radius: var(--radius-md);
+    color: var(--text);
+  }
+
+  .loading {
+    display: flex; align-items: center; gap: 8px;
+    color: var(--text-muted); font-size: 13px; padding: 4px 0;
+  }
+  .spinner {
+    width: 13px; height: 13px; border-radius: 50%;
+    border: 2px solid var(--border); border-top-color: var(--accent);
+    animation: spin 0.7s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .error-text { color: var(--high); font-size: 12.5px; min-height: 16px; margin: 8px 0 0; }
+
+  /* ---------- Login ---------- */
+  #login-gate {
+    max-width: 380px; margin: 9vh auto; text-align: center;
+  }
+  #login-gate .login-icon {
+    width: 48px; height: 48px; border-radius: 14px; margin: 0 auto 14px;
+    background: var(--accent-soft); color: var(--accent);
+    display: flex; align-items: center; justify-content: center; font-size: 22px;
+  }
+  #login-gate h2 { font-size: 18px; }
+  #login-gate p.muted { margin: 6px 0 18px; }
+  #login-gate input { text-align: left; }
+  #login-gate button { width: 100%; padding: 10px; margin-top: 4px; }
+
+  ::placeholder { color: var(--text-subtle); }
 </style>
 </head>
 <body>
 
-<header><h1>🩺 AI-Powered Care Management Assistant — POC</h1></header>
+<header>
+  <div class="brand">
+    <div class="brand-mark">🩺</div>
+    <div class="brand-text">
+      <h1>Care Management Assistant</h1>
+      <p>AI-assisted outreach · POC</p>
+    </div>
+  </div>
+  <button id="signout-btn" style="display:none;" onclick="signOut()">Sign out</button>
+</header>
 
 <div id="login-gate" class="card">
-  <h2>Sign in</h2>
+  <div class="login-icon">🔒</div>
+  <h2>Sign in to continue</h2>
   <p class="muted">This demo contains synthetic member data and requires the credentials shared with you.</p>
   <input id="login-user" placeholder="Username" autocomplete="username" />
   <input id="login-pass" type="password" placeholder="Password" autocomplete="current-password" />
@@ -59,12 +280,12 @@
   <!-- LEFT: Worklist -->
   <div>
     <div class="card">
-      <h2>Worklist</h2>
-      <div id="worklist">Loading...</div>
+      <div class="card-header"><h2>Worklist</h2></div>
+      <div id="worklist"><div class="loading"><span class="spinner"></span>Loading...</div></div>
     </div>
     <div class="card">
-      <h2>Dashboard</h2>
-      <div id="dashboard" class="kpis">Loading...</div>
+      <div class="card-header"><h2>Dashboard</h2></div>
+      <div id="dashboard" class="kpis"><div class="loading"><span class="spinner"></span>Loading...</div></div>
     </div>
   </div>
 
@@ -93,6 +314,12 @@ function esc(value) {
   }[c]));
 }
 
+function initials(first, last) {
+  return `${(first || "").charAt(0)}${(last || "").charAt(0)}`.toUpperCase() || "?";
+}
+
+const LOADING = label => `<div class="loading"><span class="spinner"></span>${esc(label)}</div>`;
+
 // ---------- Auth ----------
 function getAuthHeader() {
   return sessionStorage.getItem("authHeader");
@@ -104,6 +331,17 @@ function setAuthHeader(header) {
 
 function clearAuthHeader() {
   sessionStorage.removeItem("authHeader");
+}
+
+function showApp() {
+  document.getElementById("login-gate").style.display = "none";
+  document.getElementById("app-root").style.display = "grid";
+  document.getElementById("signout-btn").style.display = "inline-block";
+}
+
+function signOut() {
+  clearAuthHeader();
+  location.reload();
 }
 
 async function doLogin() {
@@ -124,8 +362,7 @@ async function doLogin() {
       return;
     }
     setAuthHeader(header);
-    document.getElementById("login-gate").style.display = "none";
-    document.getElementById("app-root").style.display = "grid";
+    showApp();
     const data = await res.json();
     renderWorklist(data.worklist);
     loadDashboard();
@@ -137,6 +374,7 @@ async function doLogin() {
 function requireLogin() {
   clearAuthHeader();
   document.getElementById("app-root").style.display = "none";
+  document.getElementById("signout-btn").style.display = "none";
   document.getElementById("login-gate").style.display = "block";
   document.getElementById("login-error").textContent = "Session expired - please sign in again.";
 }
@@ -163,9 +401,14 @@ function renderWorklist(worklist) {
   const el = document.getElementById("worklist");
   el.innerHTML = worklist.map(m => `
     <div class="worklist-item" onclick="selectMember(${m.member_id})" id="wl-${m.member_id}">
-      <strong>${esc(m.first_name)} ${esc(m.last_name)}</strong>
-      <span class="badge ${esc(m.risk_level)}">${esc((m.risk_level || "").toUpperCase())}</span>
-      <div class="muted">${esc(m.reason)}</div>
+      <div class="avatar ${esc(m.risk_level)}">${esc(initials(m.first_name, m.last_name))}</div>
+      <div class="worklist-item-body">
+        <div class="worklist-item-name">
+          <strong>${esc(m.first_name)} ${esc(m.last_name)}</strong>
+          <span class="badge ${esc(m.risk_level)}">${esc((m.risk_level || "").toUpperCase())}</span>
+        </div>
+        <div class="muted">${esc(m.reason)}</div>
+      </div>
     </div>
   `).join("");
 }
@@ -194,41 +437,43 @@ async function selectMember(memberId) {
   document.getElementById(`wl-${memberId}`).classList.add("active");
 
   const workspace = document.getElementById("workspace");
-  workspace.innerHTML = `<div class="card"><p class="loading">Loading member profile...</p></div>`;
+  workspace.innerHTML = `<div class="card">${LOADING("Loading member profile...")}</div>`;
 
   const member = await api(`/members/${memberId}`);
 
   workspace.innerHTML = `
     <div class="card">
-      <h2>${esc(member.demographics.first_name)} ${esc(member.demographics.last_name)} <span class="ai-tag">${esc(member.demographics.plan_type)}</span></h2>
+      <div class="card-header">
+        <h2>${esc(member.demographics.first_name)} ${esc(member.demographics.last_name)} <span class="ai-tag">${esc(member.demographics.plan_type)}</span></h2>
+      </div>
       <p class="muted">Programs: ${esc((member.demographics.enrolled_programs || []).join(", ") || "None")} · Language: ${esc(member.demographics.language_preference)}</p>
       <button onclick="loadSummary()">✨ Generate AI Summary</button>
       <div id="summary-output"></div>
     </div>
 
     <div class="card">
-      <h2>Call Prep <span class="ai-tag">AI-generated</span></h2>
+      <div class="card-header"><h2>Call Prep <span class="ai-tag">AI-generated</span></h2></div>
       <input id="call-purpose" placeholder="Call purpose (e.g. Post-discharge follow-up)" value="Outreach call" />
       <button onclick="startCallPrep()">📋 Generate Call Prep + Script</button>
       <div id="prep-output"></div>
     </div>
 
     <div class="card">
-      <h2>Documentation <span class="ai-tag">AI draft → nurse approves</span></h2>
+      <div class="card-header"><h2>Documentation <span class="ai-tag">AI draft → nurse approves</span></h2></div>
       <textarea id="transcript-input" rows="4" placeholder="Paste or type call transcript here (nurse: ... / member: ...)"></textarea>
       <button onclick="generateDocumentation()">📝 Generate SOAP Note Draft</button>
       <div id="doc-output"></div>
     </div>
 
     <div class="card">
-      <h2>Next Best Actions <span class="ai-tag">AI-recommended</span></h2>
+      <div class="card-header"><h2>Next Best Actions <span class="ai-tag">AI-recommended</span></h2></div>
       <button onclick="loadNextBestActions()">🎯 Get / Refresh Recommendations</button>
       <div id="nba-output"></div>
     </div>
 
     <div class="card">
-      <h2>Care Gaps</h2>
-      <div id="gaps-output">Loading...</div>
+      <div class="card-header"><h2>Care Gaps</h2></div>
+      <div id="gaps-output">${LOADING("Loading...")}</div>
     </div>
   `;
 
@@ -238,11 +483,12 @@ async function selectMember(memberId) {
 
 async function loadSummary() {
   const out = document.getElementById("summary-output");
-  out.innerHTML = `<p class="loading">Calling LLM for summary...</p>`;
+  out.innerHTML = LOADING("Calling LLM for summary...");
   try {
     const data = await api(`/members/${currentMemberId}/summary`);
     const s = data.summary;
     out.innerHTML = `
+      <h3 class="section-label">Summary</h3>
       <p><strong>${esc(s.headline_risk_reason)}</strong></p>
       <p><strong>Key conditions:</strong> ${esc((s.key_conditions||[]).join(", "))}</p>
       <p><strong>Recent events:</strong> ${esc((s.recent_events||[]).join(", "))}</p>
@@ -258,7 +504,7 @@ async function loadSummary() {
 async function startCallPrep() {
   const purpose = document.getElementById("call-purpose").value;
   const out = document.getElementById("prep-output");
-  out.innerHTML = `<p class="loading">Creating call + generating prep...</p>`;
+  out.innerHTML = LOADING("Creating call + generating prep...");
   try {
     const call = await api("/calls", {
       method: "POST",
@@ -273,7 +519,7 @@ async function startCallPrep() {
       <ul>${(p.recommended_questions||[]).map(q => `<li>${esc(q)}</li>`).join("")}</ul>
       <p><strong>Likely concerns:</strong> ${esc((p.likely_concerns||[]).join(", "))}</p>
       <p><strong>Est. duration:</strong> ${esc(p.estimated_duration_minutes)} min</p>
-      <h3>Script</h3>
+      <h3 class="section-label">Script</h3>
       <pre>${esc(JSON.stringify(p.call_script, null, 2))}</pre>
       <p class="muted">call_id = ${esc(currentCallId)} (used for documentation step below)</p>
     `;
@@ -287,7 +533,7 @@ async function generateDocumentation() {
   if (!currentCallId) { out.innerHTML = `<p class="muted">Generate call prep first (creates the call record).</p>`; return; }
   const transcriptText = document.getElementById("transcript-input").value.trim();
 
-  out.innerHTML = `<p class="loading">Drafting SOAP note...</p>`;
+  out.innerHTML = LOADING("Drafting SOAP note...");
   try {
     if (transcriptText) {
       const lines = transcriptText.split("\n").filter(Boolean).map((t, i) => {
@@ -300,10 +546,10 @@ async function generateDocumentation() {
     currentDocId = data.doc_id;
     const d = data.draft;
     out.innerHTML = `
-      <p><strong>Subjective:</strong></p><textarea id="soap-s">${esc(d.soap_subjective||"")}</textarea>
-      <p><strong>Objective:</strong></p><textarea id="soap-o">${esc(d.soap_objective||"")}</textarea>
-      <p><strong>Assessment:</strong></p><textarea id="soap-a">${esc(d.soap_assessment||"")}</textarea>
-      <p><strong>Plan:</strong></p><textarea id="soap-p">${esc(d.soap_plan||"")}</textarea>
+      <h3 class="section-label">Subjective</h3><textarea id="soap-s">${esc(d.soap_subjective||"")}</textarea>
+      <h3 class="section-label">Objective</h3><textarea id="soap-o">${esc(d.soap_objective||"")}</textarea>
+      <h3 class="section-label">Assessment</h3><textarea id="soap-a">${esc(d.soap_assessment||"")}</textarea>
+      <h3 class="section-label">Plan</h3><textarea id="soap-p">${esc(d.soap_plan||"")}</textarea>
       <button onclick="approveDocumentation()">✅ Approve & Save (Nurse Review)</button>
       <div id="approve-status"></div>
     `;
@@ -330,7 +576,7 @@ async function approveDocumentation() {
 
 async function loadNextBestActions(existingOnly = false) {
   const out = document.getElementById("nba-output");
-  out.innerHTML = `<p class="loading">${existingOnly ? "Loading" : "Generating"} recommendations...</p>`;
+  out.innerHTML = LOADING(existingOnly ? "Loading recommendations..." : "Generating recommendations...");
   try {
     let actions;
     if (existingOnly) {
@@ -383,8 +629,7 @@ async function loadCareGaps(memberId) {
 
 // ---------- Boot ----------
 if (getAuthHeader()) {
-  document.getElementById("login-gate").style.display = "none";
-  document.getElementById("app-root").style.display = "grid";
+  showApp();
   loadWorklist().catch(() => {});
   loadDashboard().catch(() => {});
 } else {
