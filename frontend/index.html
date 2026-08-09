@@ -73,16 +73,17 @@
     margin: 0;
     min-height: 100vh;
     -webkit-font-smoothing: antialiased;
-    /* Rich but subtle background: soft brand-color gradient mesh + a faint
-       dot pattern, both CSS/SVG-only (no external image request) so the
-       app stays a single self-contained file with no network dependency
-       for its own look. Cards are opaque, so this only shows in the gutters. */
+    /* Rich but subtle background: soft brand-color gradient mesh + a tiled
+       inline-SVG illustration (heartbeat pulse line + medical cross), both
+       CSS/SVG-only (no external image request) so the app stays a single
+       self-contained file with no network dependency for its own look.
+       Cards are opaque, so this only shows in the gutters. */
     background-color: var(--bg);
     background-image:
       radial-gradient(circle at 8% 6%, rgba(79, 70, 229, 0.12), transparent 40%),
       radial-gradient(circle at 92% 14%, rgba(56, 189, 248, 0.10), transparent 38%),
       radial-gradient(circle at 50% 105%, rgba(129, 140, 248, 0.10), transparent 45%),
-      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Ccircle cx='2' cy='2' r='1.3' fill='%234f46e5' fill-opacity='0.14'/%3E%3C/svg%3E");
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cpath d='M0 90 L20 90 L28 62 L36 118 L46 90 L66 90 L74 70 L82 106 L90 90 L140 90' stroke='%234f46e5' stroke-opacity='0.07' stroke-width='2' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3Crect x='112' y='18' width='6' height='18' fill='%234f46e5' fill-opacity='0.07'/%3E%3Crect x='106' y='24' width='18' height='6' fill='%234f46e5' fill-opacity='0.07'/%3E%3C/svg%3E");
     background-repeat: no-repeat, no-repeat, no-repeat, repeat;
   }
 
@@ -92,7 +93,7 @@
         radial-gradient(circle at 8% 6%, rgba(129, 140, 248, 0.16), transparent 40%),
         radial-gradient(circle at 92% 14%, rgba(56, 189, 248, 0.12), transparent 38%),
         radial-gradient(circle at 50% 105%, rgba(129, 140, 248, 0.12), transparent 45%),
-        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Ccircle cx='2' cy='2' r='1.3' fill='%23818cf8' fill-opacity='0.18'/%3E%3C/svg%3E");
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cpath d='M0 90 L20 90 L28 62 L36 118 L46 90 L66 90 L74 70 L82 106 L90 90 L140 90' stroke='%23818cf8' stroke-opacity='0.10' stroke-width='2' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3Crect x='112' y='18' width='6' height='18' fill='%23818cf8' fill-opacity='0.10'/%3E%3Crect x='106' y='24' width='18' height='6' fill='%23818cf8' fill-opacity='0.10'/%3E%3C/svg%3E");
     }
   }
 
