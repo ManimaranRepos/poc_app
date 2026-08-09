@@ -169,22 +169,29 @@
   .badge.medium { background: var(--medium-soft); color: var(--medium); }
   .badge.low { background: var(--low-soft); color: var(--low); }
 
-  /* ---------- Dashboard KPIs ---------- */
-  .kpis { display: flex; flex-direction: column; gap: 8px; }
+  /* ---------- Dashboard KPIs (GitHub-style tab strip) ---------- */
+  .kpis {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 2px;
+    border-bottom: 1px solid var(--border); padding-bottom: 8px;
+  }
   .kpi {
-    display: flex; align-items: center; justify-content: space-between;
-    text-align: left; padding: 11px 14px; border-radius: var(--radius-md);
-    background: var(--surface-alt); border: 1px solid var(--border);
+    display: flex; align-items: center; gap: 6px;
+    padding: 7px 9px 9px; border: none; background: transparent;
+    border-bottom: 2px solid transparent; border-radius: 0;
+    font-size: 12.5px; font-weight: 600; color: var(--text-muted);
   }
-  .kpi .num { font-size: 19px; font-weight: 750; letter-spacing: -0.01em; }
-  .kpi .label { font-size: 11px; color: var(--text-muted); margin-top: 1px; }
-  .kpi .chevron { color: var(--text-subtle); font-size: 16px; }
-  .kpi.clickable { cursor: pointer; transition: border-color 0.12s ease, background 0.12s ease; }
-  .kpi.clickable:hover { border-color: var(--accent); }
-  .kpi.clickable.active { border-color: var(--accent); background: var(--accent-soft); }
-  #dashboard-detail:not(:empty) {
-    margin-top: 4px; padding-top: 6px; border-top: 1px solid var(--border);
+  .kpi .icon { font-size: 13px; line-height: 1; }
+  .kpi .count-badge {
+    background: var(--surface-alt); color: var(--text);
+    border: 1px solid var(--border); border-radius: 999px;
+    padding: 1px 7px; font-size: 11.5px; font-weight: 700; line-height: 16px;
   }
+  .kpi.clickable { cursor: pointer; transition: color 0.12s ease, border-color 0.12s ease; }
+  .kpi.clickable:hover { color: var(--text); }
+  .kpi.clickable.active { color: var(--accent); border-bottom-color: var(--accent); }
+  .kpi.clickable.active .count-badge { background: var(--accent-soft); color: var(--accent); border-color: var(--accent-soft); }
+  .kpi.alert .count-badge { background: var(--high-soft); color: var(--high); border-color: var(--high-soft); }
+  #dashboard-detail:not(:empty) { margin-top: 10px; }
   #dashboard-detail .action-row { cursor: pointer; }
   #dashboard-detail .action-row:hover { background: var(--surface-alt); }
 
@@ -328,6 +335,7 @@
     <div class="card">
       <div class="card-header"><h2>Dashboard</h2></div>
       <div id="dashboard" class="kpis"><div class="loading"><span class="spinner"></span>Loading...</div></div>
+      <div id="dashboard-detail"></div>
     </div>
     <div class="card">
       <div class="card-header"><h2>Worklist</h2></div>
@@ -478,28 +486,29 @@ let dashboardOpenPanel = null; // which KPI's drill-down panel is expanded, if a
 async function loadDashboard() {
   const d = await api("/dashboard");
   const tiles = [
-    { num: d.calls_completed, label: "Calls Completed" },
-    { num: d.high_risk_members, label: "High-Risk Members", kind: "high_risk" },
-    { num: d.open_care_gaps, label: "Open Care Gaps", kind: "care_gaps" },
-    { num: d.pending_next_best_actions, label: "Pending Actions", kind: "pending_actions" },
-    { num: d.accepted_next_best_actions, label: "Accepted Actions", kind: "accepted_actions" },
-    { num: d.avg_handling_time_seconds ? Math.round(d.avg_handling_time_seconds / 60) + "m" : "-", label: "Avg Handling Time" },
-    { num: d.open_escalations, label: "Open Escalations", kind: "escalations", alert: d.open_escalations > 0 },
-    { num: d.action_completion_rate_pct != null ? d.action_completion_rate_pct + "%" : "—", label: "Action Completion Rate" },
+    { icon: "📞", num: d.calls_completed, label: "Calls Completed" },
+    { icon: "⚠️", num: d.high_risk_members, label: "High-Risk Members", kind: "high_risk" },
+    { icon: "📋", num: d.open_care_gaps, label: "Open Care Gaps", kind: "care_gaps" },
+    { icon: "⏳", num: d.pending_next_best_actions, label: "Pending Actions", kind: "pending_actions" },
+    { icon: "✅", num: d.accepted_next_best_actions, label: "Accepted Actions", kind: "accepted_actions" },
+    { icon: "⏱️", num: d.avg_handling_time_seconds ? Math.round(d.avg_handling_time_seconds / 60) + "m" : "-", label: "Avg Handling Time" },
+    { icon: "🚨", num: d.open_escalations, label: "Open Escalations", kind: "escalations", alert: d.open_escalations > 0 },
+    { icon: "📈", num: d.action_completion_rate_pct != null ? d.action_completion_rate_pct + "%" : "—", label: "Completion Rate" },
   ];
   document.getElementById("dashboard").innerHTML = tiles.map(t => `
-    <div class="kpi ${t.kind ? "clickable" : ""} ${dashboardOpenPanel === t.kind ? "active" : ""}"
+    <div class="kpi ${t.kind ? "clickable" : ""} ${dashboardOpenPanel === t.kind ? "active" : ""} ${t.alert ? "alert" : ""}"
          ${t.kind ? `onclick="toggleDashboardPanel('${t.kind}')"` : ""}>
-      <div>
-        <div class="num" ${t.alert ? 'style="color:var(--high)"' : ""}>${esc(t.num)}</div>
-        <div class="label">${esc(t.label)}</div>
-      </div>
-      ${t.kind ? '<span class="chevron">' + (dashboardOpenPanel === t.kind ? "▾" : "›") + "</span>" : ""}
+      <span class="icon">${t.icon}</span>
+      <span class="label">${esc(t.label)}</span>
+      <span class="count-badge">${esc(t.num)}</span>
     </div>
-    ${t.kind && dashboardOpenPanel === t.kind ? '<div id="dashboard-detail"></div>' : ""}
   `).join("");
 
-  if (dashboardOpenPanel) renderDashboardPanel(dashboardOpenPanel);
+  if (dashboardOpenPanel) {
+    renderDashboardPanel(dashboardOpenPanel);
+  } else {
+    document.getElementById("dashboard-detail").innerHTML = "";
+  }
   loadEscalations();
 }
 
