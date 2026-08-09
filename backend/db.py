@@ -150,3 +150,14 @@ def ensure_schema():
         cur.execute(
             "CREATE INDEX IF NOT EXISTS idx_crisis_alerts_status ON crisis_alerts(status)"
         )
+
+        # Dual-lens call prep - stores the two parallel-generated analyses
+        # (patient-perspective, clinical-perspective) alongside the
+        # synthesized call prep, so the "two agents" work is auditable
+        # rather than a hidden intermediate step. See llm.generate_call_prep().
+        cur.execute(
+            "ALTER TABLE ai_call_prep ADD COLUMN IF NOT EXISTS patient_perspective JSONB"
+        )
+        cur.execute(
+            "ALTER TABLE ai_call_prep ADD COLUMN IF NOT EXISTS clinical_perspective JSONB"
+        )

@@ -10,7 +10,13 @@ Env vars:
 
 import os
 import json
+from concurrent.futures import ThreadPoolExecutor
 from groq import Groq
+
+# Backs the parallel dual-lens analysis in generate_call_prep() - two
+# independent Groq calls (patient-perspective, clinical-perspective) are
+# submitted together and run concurrently rather than one after another.
+_executor = ThreadPoolExecutor(max_workers=4)
 
 GROQ_MODEL = os.environ.get("GROQ_MODEL", "llama-3.3-70b-versatile")
 
@@ -102,7 +108,60 @@ def summarize_member(member_context: dict) -> dict:
 
 # =========================================================
 # 9.3 / 9.4 - Intelligent Call Prep + AI Call Script
+#
+# Implemented as two independent LLM calls run IN PARALLEL (a patient-
+# perspective lens and a clinical-perspective lens), then a third call
+# that synthesizes both into the final call prep + script. This is the
+# "two agents working side by side" pattern applied where it's actually
+# useful: neither lens depends on the other's output, so running them
+# concurrently is a real latency win, not just an architectural nicety.
+# Trade-off worth being explicit about: this is 2 LLM round-trips instead
+# of 1 (parallel lens calls, then synthesis) - richer output, roughly 2x
+# the latency of the old single-call version, not free.
 # =========================================================
+def _analyze_patient_perspective(member_context: dict) -> dict:
+    """Lens 1: what this looks like from the MEMBER's own point of view -
+    not their clinical chart, their lived experience of it."""
+    return _call_llm(
+        task_instruction=(
+            "Analyze this member from THEIR OWN perspective, not a clinician's. "
+            "Based only on the data provided, infer what likely matters most to "
+            "this person: probable concerns, emotional state, and REAL barriers "
+            "to following their care plan (cost, transportation, language, "
+            "confusion, fear, distrust, forgetfulness - not just the clinical "
+            "label 'non-adherent'). Also suggest how a nurse should approach "
+            "them: tone, pacing, what to acknowledge first."
+        ),
+        member_context=member_context,
+        output_schema_hint="""{
+  "likely_patient_concerns": ["...", "..."],
+  "probable_barriers": ["...", "..."],
+  "emotional_state_guess": "...",
+  "communication_approach": "..."
+}""",
+    )
+
+
+def _analyze_clinical_perspective(member_context: dict) -> dict:
+    """Lens 2: what this looks like from a care-management clinical
+    standpoint - guideline gaps, risk drivers, indicated actions."""
+    return _call_llm(
+        task_instruction=(
+            "Analyze this member from a care-management CLINICAL perspective. "
+            "Based only on the data provided, identify clinically-driven "
+            "priorities: guideline/HEDIS-relevant gaps, medication safety "
+            "concerns, readmission risk drivers, and what clinical actions are "
+            "indicated, ranked by urgency."
+        ),
+        member_context=member_context,
+        output_schema_hint="""{
+  "clinical_priorities": ["...", "..."],
+  "medication_safety_flags": ["...", "..."],
+  "indicated_actions": ["...", "..."]
+}""",
+    )
+
+
 def generate_call_prep(member_context: dict, call_purpose: str) -> dict:
     member_context = {**member_context, "call_purpose": call_purpose}
     language = (member_context.get("demographics") or {}).get("language_preference") or "English"
@@ -117,14 +176,30 @@ def generate_call_prep(member_context: dict, call_purpose: str) -> dict:
             f"member_preferences_notes) in English, since those are for the "
             f"nurse's internal reference only."
         )
-    return _call_llm(
+
+    # Fire both lenses concurrently - neither depends on the other.
+    patient_future = _executor.submit(_analyze_patient_perspective, member_context)
+    clinical_future = _executor.submit(_analyze_clinical_perspective, member_context)
+    patient_view = patient_future.result()
+    clinical_view = clinical_future.result()
+
+    synthesis_context = {
+        **member_context,
+        "patient_perspective_analysis": patient_view,
+        "clinical_perspective_analysis": clinical_view,
+    }
+    prep = _call_llm(
         task_instruction=(
-            "Prepare this outbound call for a care management nurse. Adapt tone and content "
-            "to the member's age, condition(s), recent hospitalization status, language "
-            "preference, and enrolled program. Produce both a call prep brief and a "
-            "structured call script." + language_instruction
+            "Using BOTH analyses provided below (patient_perspective_analysis and "
+            "clinical_perspective_analysis), synthesize a single call prep brief "
+            "and call script for the nurse. The script's tone and framing should "
+            "reflect the patient perspective - address their real barriers and "
+            "emotional state, not just recite clinical facts. The priorities and "
+            "clinical content should reflect the clinical perspective. Adapt to "
+            "the member's age, condition(s), recent hospitalization status, "
+            "language preference, and enrolled program." + language_instruction
         ),
-        member_context=member_context,
+        member_context=synthesis_context,
         output_schema_hint="""{
   "purpose_of_call": "...",
   "recommended_questions": ["...", "..."],
@@ -144,6 +219,9 @@ def generate_call_prep(member_context: dict, call_purpose: str) -> dict:
   }
 }""",
     )
+    prep["patient_perspective"] = patient_view
+    prep["clinical_perspective"] = clinical_view
+    return prep
 
 
 # =========================================================

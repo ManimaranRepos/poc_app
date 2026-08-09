@@ -9,6 +9,30 @@ non-LLM endpoint (`/worklist`, `/members/{id}`, `/care-gaps`, `/dashboard`) has 
 against the real database. The LLM endpoints (`/summary`, `/call-prep`, `/generate-documentation`,
 `/next-best-actions`) are wired the same way — you just need a Groq API key.
 
+## Dual-agent Call Prep
+
+`POST /api/calls/{call_id}/call-prep` runs two independent LLM calls **in
+parallel** (`concurrent.futures.ThreadPoolExecutor`, since neither depends on
+the other's output):
+
+- a **patient-perspective agent** — infers likely concerns, real adherence
+  barriers (cost, transportation, language, fear — not just "non-adherent"),
+  and how the nurse should approach the conversation
+- a **clinical-perspective agent** — guideline gaps, medication safety flags,
+  indicated actions, ranked by urgency
+
+A third call synthesizes both into the final call prep + script: the
+script's tone follows the patient lens, its clinical substance follows the
+other. Both raw analyses are stored (`ai_call_prep.patient_perspective` /
+`clinical_perspective`) and shown in the frontend under a collapsible "How
+this was generated" panel — not just an implementation detail, they're meant
+to be inspectable.
+
+Trade-off worth being upfront about: this is 2 LLM round-trips instead of 1
+(parallel lens calls, then synthesis), so call prep now takes roughly 2x as
+long as it used to. The two lens calls genuinely overlap in wall-clock time;
+the synthesis step can't start until both finish.
+
 ## Security
 
 The whole API (everything under `/api` except `/api/health`) requires HTTP Basic Auth —

@@ -800,6 +800,34 @@ async function loadSummary() {
   }
 }
 
+function renderDualLensPanel(patientView, clinicalView) {
+  if (!patientView && !clinicalView) return "";
+  return `
+    <details style="margin-top:14px;">
+      <summary style="cursor:pointer; font-size:12px; font-weight:700; color:var(--text-muted);">🧠 How this was generated (dual-agent analysis)</summary>
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:14px; margin-top:10px;">
+        <div>
+          <h3 class="section-label">🙋 Patient-perspective agent</h3>
+          ${patientView ? `
+            <p class="muted"><strong>Likely concerns:</strong> ${esc((patientView.likely_patient_concerns || []).join(", ")) || "—"}</p>
+            <p class="muted"><strong>Probable barriers:</strong> ${esc((patientView.probable_barriers || []).join(", ")) || "—"}</p>
+            <p class="muted"><strong>Emotional state:</strong> ${esc(patientView.emotional_state_guess) || "—"}</p>
+            <p class="muted"><strong>Suggested approach:</strong> ${esc(patientView.communication_approach) || "—"}</p>
+          ` : `<p class="muted">Not available.</p>`}
+        </div>
+        <div>
+          <h3 class="section-label">🩺 Clinical-perspective agent</h3>
+          ${clinicalView ? `
+            <p class="muted"><strong>Priorities:</strong> ${esc((clinicalView.clinical_priorities || []).join(", ")) || "—"}</p>
+            <p class="muted"><strong>Medication safety:</strong> ${esc((clinicalView.medication_safety_flags || []).join(", ")) || "—"}</p>
+            <p class="muted"><strong>Indicated actions:</strong> ${esc((clinicalView.indicated_actions || []).join(", ")) || "—"}</p>
+          ` : `<p class="muted">Not available.</p>`}
+        </div>
+      </div>
+    </details>
+  `;
+}
+
 async function startCallPrep() {
   const purpose = document.getElementById("call-purpose").value;
   const out = document.getElementById("prep-output");
@@ -821,6 +849,7 @@ async function startCallPrep() {
       <h3 class="section-label">Script${currentMember && currentMember.demographics.language_preference && currentMember.demographics.language_preference.toLowerCase() !== "english" ? ` (in ${esc(currentMember.demographics.language_preference)})` : ""}</h3>
       <pre>${esc(JSON.stringify(p.call_script, null, 2))}</pre>
       <p class="muted">call_id = ${esc(currentCallId)} (used for documentation step below)</p>
+      ${renderDualLensPanel(p.patient_perspective, p.clinical_perspective)}
     `;
   } catch (e) {
     out.innerHTML = `<p class="muted">Could not generate call prep. (${esc(e.message)})</p>`;

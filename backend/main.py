@@ -401,8 +401,9 @@ def create_call_prep(call_id: int):
         INSERT INTO ai_call_prep
             (call_id, purpose_of_call, recommended_questions, likely_concerns,
              potential_barriers, member_preferences_notes, care_gaps_snapshot,
-             call_script, estimated_duration_minutes, llm_model)
-        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+             call_script, estimated_duration_minutes, llm_model,
+             patient_perspective, clinical_perspective)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
         """,
         (
             call_id,
@@ -415,6 +416,8 @@ def create_call_prep(call_id: int):
             _json(prep.get("call_script")),
             prep.get("estimated_duration_minutes"),
             os.environ.get("GROQ_MODEL", "llama-3.3-70b-versatile"),
+            _json(prep.get("patient_perspective")),
+            _json(prep.get("clinical_perspective")),
         ),
     )
     return {"call_id": call_id, "prep": prep}
