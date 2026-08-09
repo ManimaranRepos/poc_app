@@ -199,6 +199,49 @@ def get_member_context(member_id: int) -> dict:
 
 
 # =========================================================
+# Nurse Profile - the counterpart to the member/patient Profile tab.
+# Reuses the existing `nurses` table (already seeded, previously only used
+# for attribution) plus a rollup of this nurse's own activity.
+# =========================================================
+@router.get("/api/nurses/{nurse_id}")
+def get_nurse_profile(nurse_id: int):
+    nurse = db.fetch_one("SELECT * FROM nurses WHERE nurse_id = %s", (nurse_id,))
+    if not nurse:
+        raise HTTPException(status_code=404, detail="Nurse not found")
+
+    calls_stats = db.fetch_one(
+        "SELECT COUNT(*) AS total, COUNT(*) FILTER (WHERE status = 'completed') AS completed "
+        "FROM calls WHERE nurse_id = %s",
+        (nurse_id,),
+    )
+    actions_stats = db.fetch_one(
+        "SELECT COUNT(*) FILTER (WHERE status = 'accepted') AS accepted, "
+        "COUNT(*) FILTER (WHERE status = 'rejected') AS rejected "
+        "FROM next_best_actions WHERE resolved_by = %s",
+        (nurse_id,),
+    )
+    docs_approved = db.fetch_one(
+        "SELECT COUNT(*) AS count FROM ai_documentation WHERE approved_by = %s",
+        (nurse_id,),
+    )
+
+    return {
+        "nurse_id": nurse["nurse_id"],
+        "name": nurse["name"],
+        "email": nurse["email"],
+        "role": nurse["role"],
+        "team": nurse["team"],
+        "stats": {
+            "calls_total": calls_stats["total"],
+            "calls_completed": calls_stats["completed"],
+            "actions_accepted": actions_stats["accepted"],
+            "actions_rejected": actions_stats["rejected"],
+            "documentation_approved": docs_approved["count"],
+        },
+    }
+
+
+# =========================================================
 # Worklist  (BRD 9.1 - Member Prioritization)
 # =========================================================
 @router.get("/api/worklist")

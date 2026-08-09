@@ -169,6 +169,14 @@
   .badge.medium { background: var(--medium-soft); color: var(--medium); }
   .badge.low { background: var(--low-soft); color: var(--low); }
 
+  /* ---------- Nurse Profile ---------- */
+  .nurse-profile-header { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .nurse-profile-header .avatar { width: 38px; height: 38px; font-size: 13px; background: var(--accent); }
+  .nurse-profile-header strong { font-size: 14px; }
+  .nurse-stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+  .nurse-stats .kpi { padding: 8px 10px; }
+  .nurse-stats .num { font-size: 15px; }
+
   /* ---------- Dashboard KPIs (GitHub-style tab strip) ---------- */
   .kpis {
     display: flex; flex-wrap: wrap; align-items: center; gap: 2px;
@@ -330,8 +338,12 @@
 <div id="app-root" class="layout" style="display:none;">
   <div id="escalation-banner" style="display:none; grid-column: 1 / -1;"></div>
 
-  <!-- LEFT: Dashboard + Worklist -->
+  <!-- LEFT: Nurse Profile + Dashboard + Worklist -->
   <div>
+    <div class="card">
+      <div class="card-header"><h2>Nurse Profile</h2></div>
+      <div id="nurse-profile"><div class="loading"><span class="spinner"></span>Loading...</div></div>
+    </div>
     <div class="card">
       <div class="card-header"><h2>Dashboard</h2></div>
       <div id="dashboard" class="kpis"><div class="loading"><span class="spinner"></span>Loading...</div></div>
@@ -422,6 +434,7 @@ async function doLogin() {
     const data = await res.json();
     renderWorklist(data.worklist);
     loadDashboard();
+    loadNurseProfile();
   } catch (e) {
     errorEl.textContent = "Could not reach the server. Try again.";
   }
@@ -479,6 +492,34 @@ function renderWorklist(worklist) {
 async function loadWorklist() {
   const data = await api("/worklist");
   renderWorklist(data.worklist);
+}
+
+// ---------- Nurse Profile (counterpart to the member Profile tab) ----------
+async function loadNurseProfile() {
+  const el = document.getElementById("nurse-profile");
+  try {
+    const n = await api(`/nurses/${NURSE_ID}`);
+    const s = n.stats;
+    el.innerHTML = `
+      <div class="nurse-profile-header">
+        <div class="avatar high">${esc(initials(...(n.name || "").split(" ")))}</div>
+        <div>
+          <strong>${esc(n.name)}</strong>
+          <div class="muted">${esc(n.role)}${n.team ? " · " + esc(n.team) : ""}</div>
+        </div>
+      </div>
+      <p class="muted" style="margin:0 0 10px;">${esc(n.email) || ""}</p>
+      <div class="nurse-stats">
+        <div class="kpi"><div><div class="num">${esc(s.calls_total)}</div><div class="label">Calls Handled</div></div></div>
+        <div class="kpi"><div><div class="num">${esc(s.calls_completed)}</div><div class="label">Calls Completed</div></div></div>
+        <div class="kpi"><div><div class="num">${esc(s.actions_accepted)}</div><div class="label">Actions Accepted</div></div></div>
+        <div class="kpi"><div><div class="num">${esc(s.actions_rejected)}</div><div class="label">Actions Rejected</div></div></div>
+        <div class="kpi" style="grid-column:1 / -1;"><div><div class="num">${esc(s.documentation_approved)}</div><div class="label">Documentation Approved</div></div></div>
+      </div>
+    `;
+  } catch (e) {
+    el.innerHTML = `<p class="muted">Could not load nurse profile. (${esc(e.message)})</p>`;
+  }
 }
 
 let dashboardOpenPanel = null; // which KPI's drill-down panel is expanded, if any
@@ -974,6 +1015,7 @@ if (getAuthHeader()) {
   showApp();
   loadWorklist().catch(() => {});
   loadDashboard().catch(() => {});
+  loadNurseProfile().catch(() => {});
 } else {
   document.getElementById("login-user").focus();
 }
