@@ -265,6 +265,23 @@ def delete_member(member_id: int):
     return {"member_id": member_id, "status": "deleted"}
 
 
+class UpdateNameRequest(BaseModel):
+    first_name: str
+    last_name: str
+
+
+@router.put("/api/members/{member_id}/name")
+def update_member_name(member_id: int, payload: UpdateNameRequest):
+    existing = db.fetch_one("SELECT member_id FROM members WHERE member_id = %s", (member_id,))
+    if not existing:
+        raise HTTPException(status_code=404, detail="Member not found")
+    db.execute(
+        "UPDATE members SET first_name = %s, last_name = %s WHERE member_id = %s",
+        (payload.first_name, payload.last_name, member_id),
+    )
+    return {"member_id": member_id, "first_name": payload.first_name, "last_name": payload.last_name}
+
+
 # =========================================================
 # Consent / contactability - enforced (not just displayed) at the point a
 # call is initiated. See create_call() below.
