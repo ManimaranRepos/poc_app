@@ -496,7 +496,8 @@ async function loadDashboard() {
       </div>
       ${t.kind ? '<span class="chevron">' + (dashboardOpenPanel === t.kind ? "▾" : "›") + "</span>" : ""}
     </div>
-  `).join("") + `<div id="dashboard-detail"></div>`;
+    ${t.kind && dashboardOpenPanel === t.kind ? '<div id="dashboard-detail"></div>' : ""}
+  `).join("");
 
   if (dashboardOpenPanel) renderDashboardPanel(dashboardOpenPanel);
   loadEscalations();
