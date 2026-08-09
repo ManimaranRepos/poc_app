@@ -179,6 +179,16 @@
   }
   .card-worklist > .card-header h2 { color: var(--worklist-accent); }
 
+  .card-toggle {
+    background: none; border: none; cursor: pointer; padding: 4px;
+    line-height: 1; font-size: 13px; color: var(--text-subtle);
+    border-radius: 6px; transition: transform 0.15s ease, background 0.15s ease;
+    flex-shrink: 0;
+  }
+  .card-toggle:hover { background: var(--surface-alt); }
+  .card.collapsed .card-toggle { transform: rotate(-90deg); }
+  .card.collapsible.collapsed > *:not(.card-header) { display: none; }
+
   h2 { font-size: 15px; margin: 0; font-weight: 650; letter-spacing: 0.005em; }
   h3.section-label {
     font-size: 11px; color: var(--text-subtle); text-transform: uppercase;
@@ -390,17 +400,17 @@
 
   <!-- LEFT: Nurse Profile + Dashboard + Worklist -->
   <div>
-    <div class="card card-nurse-profile">
-      <div class="card-header"><h2>👤 Nurse Profile</h2></div>
+    <div class="card card-nurse-profile collapsible">
+      <div class="card-header"><h2>👤 Nurse Profile</h2><button class="card-toggle" onclick="toggleCard(this)" aria-label="Collapse Nurse Profile">▾</button></div>
       <div id="nurse-profile"><div class="loading"><span class="spinner"></span>Loading...</div></div>
     </div>
-    <div class="card card-dashboard">
-      <div class="card-header"><h2>📊 Dashboard</h2></div>
+    <div class="card card-dashboard collapsible">
+      <div class="card-header"><h2>📊 Dashboard</h2><button class="card-toggle" onclick="toggleCard(this)" aria-label="Collapse Dashboard">▾</button></div>
       <div id="dashboard" class="kpis"><div class="loading"><span class="spinner"></span>Loading...</div></div>
       <div id="dashboard-detail"></div>
     </div>
-    <div class="card card-worklist">
-      <div class="card-header"><h2>🗂️ Worklist</h2></div>
+    <div class="card card-worklist collapsible">
+      <div class="card-header"><h2>🗂️ Worklist</h2><button class="card-toggle" onclick="toggleCard(this)" aria-label="Collapse Worklist">▾</button></div>
       <div id="worklist"><div class="loading"><span class="spinner"></span>Loading...</div></div>
     </div>
     <div class="card">
@@ -658,6 +668,12 @@ async function loadDashboard() {
     document.getElementById("dashboard-detail").innerHTML = "";
   }
   loadEscalations();
+}
+
+function toggleCard(btn) {
+  const card = btn.closest(".card");
+  const collapsed = card.classList.toggle("collapsed");
+  btn.setAttribute("aria-label", (collapsed ? "Expand " : "Collapse ") + card.querySelector("h2").textContent.trim());
 }
 
 function toggleDashboardPanel(kind) {
