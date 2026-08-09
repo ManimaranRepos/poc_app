@@ -151,6 +151,31 @@ BAA with the EHR vendor, OAuth2/SMART-on-FHIR app registration, and moving
 this whole app out of "demo-grade" mode (see the Security section above) —
 none of which applies here since every bundle is fictional.
 
+### Live sync (real network integration, still synthetic data)
+
+Beyond importing a file, the app can search and pull **live** from a public
+FHIR R4 test server — a real outbound HTTP call to an external system this
+app doesn't control, not a mock (`backend/fhir_client.py`):
+
+- `GET /api/fhir/search?name=...` — searches the server (default:
+  `https://r4.smarthealthit.org`, SMART Health IT's public sandbox,
+  preloaded with Synthea-generated synthetic patients) and returns
+  candidates
+- `POST /api/fhir/sync/{external_patient_id}` — pulls that patient's
+  Condition/MedicationRequest/Encounter/Coverage resources live and runs
+  them through the same `fhir_import.py` mapper
+
+Also in the frontend under "🔗 Sync from FHIR Server" — search a name,
+click Import. Two things worth knowing:
+
+- It's a **shared public demo server** we don't control — expect it to be
+  occasionally slow, rate-limited, or have an unpredictable patient roster
+  (community-contributed data that can change).
+- Real server data forced two fixes that hand-authored bundles never
+  exercised: `state` comes back as a full name ("Massachusetts") rather
+  than a 2-letter code, and Condition codes are SNOMED CT, not ICD-10 —
+  see `fhir_import.py` for the normalization/fallback logic.
+
 ## 5. Clinical & governance features
 
 Added after a "what would a healthcare expert actually require here"

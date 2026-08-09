@@ -353,6 +353,13 @@
       <div class="card-header"><h2>Worklist</h2></div>
       <div id="worklist"><div class="loading"><span class="spinner"></span>Loading...</div></div>
     </div>
+    <div class="card">
+      <div class="card-header"><h2>🔗 Sync from FHIR Server</h2></div>
+      <p class="muted" style="margin-top:0;">Live search against a public FHIR R4 test server (synthetic patients only).</p>
+      <input id="fhir-search-name" placeholder="Patient name (e.g. Smith)" />
+      <button onclick="searchFhirServer()">Search</button>
+      <div id="fhir-search-results"></div>
+    </div>
   </div>
 
   <!-- RIGHT: Member workspace -->
@@ -521,6 +528,47 @@ async function loadNurseProfile() {
     el.innerHTML = `<p class="muted">Could not load nurse profile. (${esc(e.message)})</p>`;
   }
 }
+
+// ---------- Live FHIR server sync (real outbound call to an external
+// public FHIR test server - see backend/fhir_client.py) ----------
+async function searchFhirServer() {
+  const name = document.getElementById("fhir-search-name").value.trim();
+  const out = document.getElementById("fhir-search-results");
+  if (!name) { out.innerHTML = `<p class="muted">Enter a name to search.</p>`; return; }
+  out.innerHTML = LOADING("Searching live FHIR server...");
+  try {
+    const data = await api(`/fhir/search?name=${encodeURIComponent(name)}`);
+    if (!data.candidates.length) { out.innerHTML = `<p class="muted">No matches on the server.</p>`; return; }
+    out.innerHTML = data.candidates.map(c => `
+      <div class="action-row">
+        <div><strong>${esc(c.name)}</strong><div class="muted">${esc(c.gender) || "unknown"} · DOB ${esc(c.birth_date) || "unknown"}</div></div>
+        <button onclick="syncFhirPatient('${esc(c.external_id)}', this)">Import</button>
+      </div>
+    `).join("");
+  } catch (e) {
+    out.innerHTML = `<p class="muted">Search failed. (${esc(e.message)})</p>`;
+  }
+}
+
+async function syncFhirPatient(externalId, btn) {
+  const row = btn.closest(".action-row");
+  btn.disabled = true;
+  btn.textContent = "Importing...";
+  try {
+    const result = await api(`/fhir/sync/${externalId}`, { method: "POST" });
+    row.innerHTML = `<p class="muted">✅ Imported (member_id ${esc(result.member_id)}, ${esc(result.risk_level)} risk). Refreshing worklist...</p>`;
+    loadWorklist();
+    loadDashboard();
+  } catch (e) {
+    row.querySelector("div").insertAdjacentHTML("beforeend", `<div class="error-text">${esc(e.message)}</div>`);
+    btn.disabled = false;
+    btn.textContent = "Retry";
+  }
+}
+
+document.getElementById("fhir-search-name") && document.getElementById("fhir-search-name").addEventListener("keydown", e => {
+  if (e.key === "Enter") searchFhirServer();
+});
 
 let dashboardOpenPanel = null; // which KPI's drill-down panel is expanded, if any
 

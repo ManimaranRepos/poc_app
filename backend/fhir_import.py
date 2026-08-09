@@ -36,6 +36,35 @@ ENCOUNTER_CLASS_MAP = {
     "OBSENC": "observation",
 }
 
+# Real FHIR servers return full state names ("Massachusetts"), not the
+# 2-letter codes our members.state column (VARCHAR(2)) expects. Discovered
+# by testing against the live SMART Health IT sandbox before wiring it up -
+# without this, every real-server import would crash on insert.
+US_STATE_ABBREV = {
+    "alabama": "AL", "alaska": "AK", "arizona": "AZ", "arkansas": "AR",
+    "california": "CA", "colorado": "CO", "connecticut": "CT", "delaware": "DE",
+    "florida": "FL", "georgia": "GA", "hawaii": "HI", "idaho": "ID",
+    "illinois": "IL", "indiana": "IN", "iowa": "IA", "kansas": "KS",
+    "kentucky": "KY", "louisiana": "LA", "maine": "ME", "maryland": "MD",
+    "massachusetts": "MA", "michigan": "MI", "minnesota": "MN", "mississippi": "MS",
+    "missouri": "MO", "montana": "MT", "nebraska": "NE", "nevada": "NV",
+    "new hampshire": "NH", "new jersey": "NJ", "new mexico": "NM", "new york": "NY",
+    "north carolina": "NC", "north dakota": "ND", "ohio": "OH", "oklahoma": "OK",
+    "oregon": "OR", "pennsylvania": "PA", "rhode island": "RI", "south carolina": "SC",
+    "south dakota": "SD", "tennessee": "TN", "texas": "TX", "utah": "UT",
+    "vermont": "VT", "virginia": "VA", "washington": "WA", "west virginia": "WV",
+    "wisconsin": "WI", "wyoming": "WY", "district of columbia": "DC",
+}
+
+
+def _normalize_state(state: str | None) -> str | None:
+    if not state:
+        return None
+    state = state.strip()
+    if len(state) == 2:
+        return state.upper()
+    return US_STATE_ABBREV.get(state.lower())  # unrecognized -> None, not a guess
+
 
 def _index_by_type(bundle: dict) -> dict:
     """Group bundle entries by resourceType."""
@@ -65,7 +94,7 @@ def _patient_address(patient: dict) -> dict:
     return {
         "line1": (addr.get("line") or [None])[0],
         "city": addr.get("city"),
-        "state": addr.get("state"),
+        "state": _normalize_state(addr.get("state")),
         "zip": addr.get("postalCode"),
     }
 
@@ -219,8 +248,15 @@ def import_fhir_bundle(bundle: dict) -> dict:
 
     # ---- Baseline risk score (simple heuristic - a real system would run
     # this through an actual model; here it just needs to be defensible and
-    # visible in the worklist) ----
-    condition_count = len(conditions)
+    # visible in the worklist). Counts ACTIVE conditions only - a real FHIR
+    # server returns a patient's full lifetime history (mostly resolved
+    # childhood/acute conditions), and counting all of it would inflate
+    # everyone's score regardless of current health status. ----
+    active_condition_count = sum(
+        1 for c in conditions
+        if c.get("clinicalStatus", {}).get("coding", [{}])[0].get("code", "active") == "active"
+    )
+    condition_count = active_condition_count
     recent_encounter = bool(
         latest_encounter_date and (date.today() - latest_encounter_date).days <= 14
     )

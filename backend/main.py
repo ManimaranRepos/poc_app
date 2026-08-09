@@ -27,6 +27,7 @@ from dotenv import load_dotenv
 import db
 import llm
 import fhir_import
+import fhir_client
 import crisis_detection
 
 load_dotenv()
@@ -274,6 +275,35 @@ def get_worklist(nurse_id: Optional[int] = None):
 def import_fhir(bundle: dict):
     if bundle.get("resourceType") != "Bundle":
         raise HTTPException(status_code=400, detail="Expected a FHIR Bundle resource")
+    try:
+        result = fhir_import.import_fhir_bundle(bundle)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    return result
+
+
+# ---------------------------------------------------------
+# Live FHIR server sync - a real outbound network integration against a
+# public HL7 FHIR test server (see fhir_client.py), not a file upload.
+# Search first, then sync a specific patient the nurse picked.
+# ---------------------------------------------------------
+@router.get("/api/fhir/search")
+def search_fhir_server(name: str):
+    if not name or not name.strip():
+        raise HTTPException(status_code=400, detail="name is required")
+    try:
+        candidates = fhir_client.search_patients(name.strip())
+    except fhir_client.FhirServerError as e:
+        raise HTTPException(status_code=502, detail=str(e))
+    return {"candidates": candidates}
+
+
+@router.post("/api/fhir/sync/{external_patient_id}")
+def sync_fhir_patient(external_patient_id: str):
+    try:
+        bundle = fhir_client.fetch_patient_bundle(external_patient_id)
+    except fhir_client.FhirServerError as e:
+        raise HTTPException(status_code=502, detail=str(e))
     try:
         result = fhir_import.import_fhir_bundle(bundle)
     except ValueError as e:
