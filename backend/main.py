@@ -630,6 +630,33 @@ def list_next_best_actions(member_id: int):
     return {"actions": rows}
 
 
+# Cross-member listing (not nested under a member_id) - powers the
+# Dashboard tile drill-down panels in the frontend.
+@router.get("/api/next-best-actions")
+def list_all_next_best_actions(status: Optional[str] = None):
+    if status:
+        rows = db.fetch_all(
+            """
+            SELECT nba.*, m.first_name, m.last_name
+            FROM next_best_actions nba
+            JOIN members m ON m.member_id = nba.member_id
+            WHERE nba.status = %s
+            ORDER BY nba.recommended_at DESC
+            """,
+            (status,),
+        )
+    else:
+        rows = db.fetch_all(
+            """
+            SELECT nba.*, m.first_name, m.last_name
+            FROM next_best_actions nba
+            JOIN members m ON m.member_id = nba.member_id
+            ORDER BY nba.recommended_at DESC
+            """
+        )
+    return {"actions": rows}
+
+
 class ResolveActionRequest(BaseModel):
     status: str  # accepted | rejected
     nurse_id: int

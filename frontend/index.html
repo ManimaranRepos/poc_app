@@ -170,13 +170,23 @@
   .badge.low { background: var(--low-soft); color: var(--low); }
 
   /* ---------- Dashboard KPIs ---------- */
-  .kpis { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .kpis { display: flex; flex-direction: column; gap: 8px; }
   .kpi {
-    text-align: left; padding: 12px; border-radius: var(--radius-md);
+    display: flex; align-items: center; justify-content: space-between;
+    text-align: left; padding: 11px 14px; border-radius: var(--radius-md);
     background: var(--surface-alt); border: 1px solid var(--border);
   }
-  .kpi .num { font-size: 21px; font-weight: 750; letter-spacing: -0.01em; }
-  .kpi .label { font-size: 10.5px; color: var(--text-muted); margin-top: 2px; }
+  .kpi .num { font-size: 19px; font-weight: 750; letter-spacing: -0.01em; }
+  .kpi .label { font-size: 11px; color: var(--text-muted); margin-top: 1px; }
+  .kpi .chevron { color: var(--text-subtle); font-size: 16px; }
+  .kpi.clickable { cursor: pointer; transition: border-color 0.12s ease, background 0.12s ease; }
+  .kpi.clickable:hover { border-color: var(--accent); }
+  .kpi.clickable.active { border-color: var(--accent); background: var(--accent-soft); }
+  #dashboard-detail:not(:empty) {
+    margin-top: 4px; padding-top: 6px; border-top: 1px solid var(--border);
+  }
+  #dashboard-detail .action-row { cursor: pointer; }
+  #dashboard-detail .action-row:hover { background: var(--surface-alt); }
 
   /* ---------- Buttons ---------- */
   button {
@@ -463,19 +473,79 @@ async function loadWorklist() {
   renderWorklist(data.worklist);
 }
 
+let dashboardOpenPanel = null; // which KPI's drill-down panel is expanded, if any
+
 async function loadDashboard() {
   const d = await api("/dashboard");
-  document.getElementById("dashboard").innerHTML = `
-    <div class="kpi"><div class="num">${esc(d.calls_completed)}</div><div class="label">Calls Completed</div></div>
-    <div class="kpi"><div class="num">${esc(d.high_risk_members)}</div><div class="label">High-Risk Members</div></div>
-    <div class="kpi"><div class="num">${esc(d.open_care_gaps)}</div><div class="label">Open Care Gaps</div></div>
-    <div class="kpi"><div class="num">${esc(d.pending_next_best_actions)}</div><div class="label">Pending Actions</div></div>
-    <div class="kpi"><div class="num">${esc(d.accepted_next_best_actions)}</div><div class="label">Accepted Actions</div></div>
-    <div class="kpi"><div class="num">${d.avg_handling_time_seconds ? esc(Math.round(d.avg_handling_time_seconds/60)) + 'm' : '-'}</div><div class="label">Avg Handling Time</div></div>
-    <div class="kpi"><div class="num" style="${d.open_escalations ? 'color:var(--high)' : ''}">${esc(d.open_escalations)}</div><div class="label">Open Escalations</div></div>
-    <div class="kpi"><div class="num">${d.action_completion_rate_pct != null ? esc(d.action_completion_rate_pct) + '%' : '—'}</div><div class="label">Action Completion Rate</div></div>
-  `;
+  const tiles = [
+    { num: d.calls_completed, label: "Calls Completed" },
+    { num: d.high_risk_members, label: "High-Risk Members", kind: "high_risk" },
+    { num: d.open_care_gaps, label: "Open Care Gaps", kind: "care_gaps" },
+    { num: d.pending_next_best_actions, label: "Pending Actions", kind: "pending_actions" },
+    { num: d.accepted_next_best_actions, label: "Accepted Actions", kind: "accepted_actions" },
+    { num: d.avg_handling_time_seconds ? Math.round(d.avg_handling_time_seconds / 60) + "m" : "-", label: "Avg Handling Time" },
+    { num: d.open_escalations, label: "Open Escalations", kind: "escalations", alert: d.open_escalations > 0 },
+    { num: d.action_completion_rate_pct != null ? d.action_completion_rate_pct + "%" : "—", label: "Action Completion Rate" },
+  ];
+  document.getElementById("dashboard").innerHTML = tiles.map(t => `
+    <div class="kpi ${t.kind ? "clickable" : ""} ${dashboardOpenPanel === t.kind ? "active" : ""}"
+         ${t.kind ? `onclick="toggleDashboardPanel('${t.kind}')"` : ""}>
+      <div>
+        <div class="num" ${t.alert ? 'style="color:var(--high)"' : ""}>${esc(t.num)}</div>
+        <div class="label">${esc(t.label)}</div>
+      </div>
+      ${t.kind ? '<span class="chevron">' + (dashboardOpenPanel === t.kind ? "▾" : "›") + "</span>" : ""}
+    </div>
+  `).join("") + `<div id="dashboard-detail"></div>`;
+
+  if (dashboardOpenPanel) renderDashboardPanel(dashboardOpenPanel);
   loadEscalations();
+}
+
+function toggleDashboardPanel(kind) {
+  dashboardOpenPanel = dashboardOpenPanel === kind ? null : kind;
+  loadDashboard();
+}
+
+function dashboardMemberRow(memberId, name, subtitle, badgeText, badgeClass) {
+  return `
+    <div class="action-row" onclick="selectMember(${memberId})">
+      <div><strong>${esc(name)}</strong><div class="muted">${esc(subtitle)}</div></div>
+      ${badgeText ? `<span class="badge ${esc(badgeClass || "medium")}">${esc(badgeText)}</span>` : ""}
+    </div>
+  `;
+}
+
+async function renderDashboardPanel(kind) {
+  const panel = document.getElementById("dashboard-detail");
+  panel.innerHTML = LOADING("Loading...");
+  try {
+    if (kind === "high_risk") {
+      const data = await api("/worklist");
+      const rows = data.worklist.filter(m => m.risk_level === "high");
+      panel.innerHTML = rows.length
+        ? rows.map(m => dashboardMemberRow(m.member_id, `${m.first_name} ${m.last_name}`, m.reason, "HIGH", "high")).join("")
+        : `<p class="muted">No high-risk members.</p>`;
+    } else if (kind === "care_gaps") {
+      const data = await api("/care-gaps");
+      panel.innerHTML = data.care_gaps.length
+        ? data.care_gaps.map(g => dashboardMemberRow(g.member_id, `${g.first_name} ${g.last_name}`, `${g.gap_type} · due ${g.due_date}`, g.priority, g.priority)).join("")
+        : `<p class="muted">No open care gaps.</p>`;
+    } else if (kind === "pending_actions" || kind === "accepted_actions") {
+      const status = kind === "pending_actions" ? "pending" : "accepted";
+      const data = await api(`/next-best-actions?status=${status}`);
+      panel.innerHTML = data.actions.length
+        ? data.actions.map(a => dashboardMemberRow(a.member_id, `${a.first_name} ${a.last_name}`, a.action_type, a.priority, a.priority)).join("")
+        : `<p class="muted">None.</p>`;
+    } else if (kind === "escalations") {
+      const data = await api("/escalations?status=open");
+      panel.innerHTML = data.escalations.length
+        ? data.escalations.map(e => dashboardMemberRow(e.member_id, `${e.first_name} ${e.last_name}`, (e.matched_phrases || []).join(", "), "OPEN", "high")).join("")
+        : `<p class="muted">No open escalations.</p>`;
+    }
+  } catch (e) {
+    panel.innerHTML = `<p class="muted">Could not load details. (${esc(e.message)})</p>`;
+  }
 }
 
 // ---------- Crisis escalations ----------
@@ -525,6 +595,7 @@ async function selectMember(memberId) {
 
   const workspace = document.getElementById("workspace");
   workspace.innerHTML = `<div class="card">${LOADING("Loading member profile...")}</div>`;
+  workspace.scrollIntoView({ behavior: "smooth", block: "start" });
 
   const member = await api(`/members/${memberId}`);
   currentMember = member;
