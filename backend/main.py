@@ -169,6 +169,18 @@ def get_member_context(member_id: int) -> dict:
         "medication_adherence_risk FROM risk_scores WHERE member_id = %s "
         "ORDER BY score_date DESC LIMIT 1", (member_id,)
     )
+    recent_calls = db.fetch_all(
+        """
+        SELECT c.call_id, c.call_type, c.status, c.scheduled_at, c.duration_seconds,
+               n.name AS nurse_name
+        FROM calls c
+        LEFT JOIN nurses n ON n.nurse_id = c.nurse_id
+        WHERE c.member_id = %s
+        ORDER BY c.scheduled_at DESC NULLS LAST
+        LIMIT 5
+        """,
+        (member_id,),
+    )
 
     return {
         "demographics": {
@@ -189,6 +201,7 @@ def get_member_context(member_id: int) -> dict:
             "consent_to_contact": member["consent_to_contact"],
             "do_not_call": member["do_not_call"],
             "preferred_contact_time": member["preferred_contact_time"],
+            "member_since": member["created_at"],
         },
         "conditions": conditions,
         "admissions": admissions,
@@ -196,6 +209,7 @@ def get_member_context(member_id: int) -> dict:
         "open_care_gaps": care_gaps,
         "care_plans": care_plans,
         "latest_risk_score": latest_risk,
+        "recent_calls": recent_calls,
     }
 
 
@@ -225,6 +239,18 @@ def get_nurse_profile(nurse_id: int):
         "SELECT COUNT(*) AS count FROM ai_documentation WHERE approved_by = %s",
         (nurse_id,),
     )
+    recent_calls = db.fetch_all(
+        """
+        SELECT c.call_id, c.call_type, c.status, c.scheduled_at,
+               m.member_id, m.first_name, m.last_name
+        FROM calls c
+        JOIN members m ON m.member_id = c.member_id
+        WHERE c.nurse_id = %s
+        ORDER BY c.scheduled_at DESC NULLS LAST
+        LIMIT 5
+        """,
+        (nurse_id,),
+    )
 
     return {
         "nurse_id": nurse["nurse_id"],
@@ -239,6 +265,7 @@ def get_nurse_profile(nurse_id: int):
             "actions_rejected": actions_stats["rejected"],
             "documentation_approved": docs_approved["count"],
         },
+        "recent_calls": recent_calls,
     }
 
 
