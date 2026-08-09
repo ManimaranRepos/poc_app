@@ -946,6 +946,16 @@ def health():
     return {"status": "ok", "time": datetime.utcnow().isoformat()}
 
 
+# Public/unauthenticated on purpose - counts every page load, including the
+# login screen before anyone has entered credentials. Still covered by the
+# global rate-limit middleware (applies to all /api paths except /api/health).
+@app.post("/api/site-views")
+def record_site_view():
+    db.execute("INSERT INTO page_views DEFAULT VALUES")
+    row = db.fetch_one("SELECT COUNT(*) AS count FROM page_views")
+    return {"views": row["count"]}
+
+
 # =========================================================
 # small helper
 # =========================================================

@@ -161,3 +161,15 @@ def ensure_schema():
         cur.execute(
             "ALTER TABLE ai_call_prep ADD COLUMN IF NOT EXISTS clinical_perspective JSONB"
         )
+
+        # Site view counter - one row per page load, public/unauthenticated
+        # endpoint (see main.py record_site_view()) so it counts visits to
+        # the login screen too, not just authenticated app usage.
+        cur.execute(
+            """
+            CREATE TABLE IF NOT EXISTS page_views (
+                view_id    SERIAL PRIMARY KEY,
+                viewed_at  TIMESTAMP DEFAULT now()
+            )
+            """
+        )

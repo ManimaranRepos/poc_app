@@ -130,6 +130,14 @@
     padding: 7px 12px;
   }
   #signout-btn:hover { background: rgba(255, 255, 255, 0.16); }
+  .view-count-badge {
+    font-size: 12px; color: #cfd6f0;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 999px; padding: 5px 11px;
+    display: inline-flex; align-items: center; gap: 5px;
+    font-variant-numeric: tabular-nums;
+  }
 
   /* ---------- Layout ---------- */
   .layout {
@@ -383,7 +391,10 @@
       <p>AI-assisted outreach · POC</p>
     </div>
   </div>
-  <button id="signout-btn" style="display:none;" onclick="signOut()">Sign out</button>
+  <div style="display:flex; align-items:center; gap:12px;">
+    <span id="view-count-badge" class="view-count-badge" title="Total page views">👁 —</span>
+    <button id="signout-btn" style="display:none;" onclick="signOut()">Sign out</button>
+  </div>
 </header>
 
 <div id="login-gate" class="card">
@@ -473,6 +484,18 @@ function showApp() {
   document.getElementById("login-gate").style.display = "none";
   document.getElementById("app-root").style.display = "grid";
   document.getElementById("signout-btn").style.display = "inline-block";
+}
+
+// ---------- Site view counter (public endpoint, no auth) ----------
+async function recordSiteView() {
+  try {
+    const res = await fetch(`${API}/site-views`, { method: "POST" });
+    if (!res.ok) return;
+    const data = await res.json();
+    document.getElementById("view-count-badge").textContent = `👁 ${Number(data.views).toLocaleString()} views`;
+  } catch (e) {
+    // Non-critical - leave the badge as-is if the count can't be fetched.
+  }
 }
 
 function signOut() {
@@ -1154,6 +1177,7 @@ async function loadCareGaps(memberId) {
 }
 
 // ---------- Boot ----------
+recordSiteView();
 if (getAuthHeader()) {
   showApp();
   loadWorklist().catch(() => {});
