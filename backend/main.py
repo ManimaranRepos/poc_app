@@ -27,6 +27,7 @@ from dotenv import load_dotenv
 import db
 import llm
 import fhir_import
+import crisis_detection
 
 load_dotenv()
 
@@ -141,7 +142,8 @@ def get_member_context(member_id: int) -> dict:
         raise HTTPException(status_code=404, detail="Member not found")
 
     conditions = db.fetch_all(
-        "SELECT icd_code, description, diagnosed_date, status FROM conditions "
+        "SELECT condition_id, icd_code, description, diagnosed_date, status, "
+        "is_sensitive, sensitive_category FROM conditions "
         "WHERE member_id = %s", (member_id,)
     )
     admissions = db.fetch_all(
@@ -183,6 +185,9 @@ def get_member_context(member_id: int) -> dict:
             "state": member["state"],
             "zip": member["zip"],
             "pcp_name": member["pcp_name"],
+            "consent_to_contact": member["consent_to_contact"],
+            "do_not_call": member["do_not_call"],
+            "preferred_contact_time": member["preferred_contact_time"],
         },
         "conditions": conditions,
         "admissions": admissions,
@@ -261,6 +266,74 @@ def delete_member(member_id: int):
 
 
 # =========================================================
+# Consent / contactability - enforced (not just displayed) at the point a
+# call is initiated. See create_call() below.
+# =========================================================
+class ConsentUpdateRequest(BaseModel):
+    consent_to_contact: bool
+    do_not_call: bool
+    preferred_contact_time: str
+    nurse_id: int
+
+
+@router.put("/api/members/{member_id}/consent")
+def update_consent(member_id: int, payload: ConsentUpdateRequest):
+    existing = db.fetch_one("SELECT member_id FROM members WHERE member_id = %s", (member_id,))
+    if not existing:
+        raise HTTPException(status_code=404, detail="Member not found")
+    db.execute(
+        """
+        UPDATE members
+        SET consent_to_contact = %s, do_not_call = %s, preferred_contact_time = %s
+        WHERE member_id = %s
+        """,
+        (payload.consent_to_contact, payload.do_not_call, payload.preferred_contact_time, member_id),
+    )
+    db.execute(
+        """
+        INSERT INTO audit_log (entity_type, entity_id, action, performed_by, details)
+        VALUES ('members', %s, 'consent_updated', %s, %s)
+        """,
+        (member_id, payload.nurse_id, _json({
+            "consent_to_contact": payload.consent_to_contact,
+            "do_not_call": payload.do_not_call,
+            "preferred_contact_time": payload.preferred_contact_time,
+        })),
+    )
+    return {"member_id": member_id, "status": "updated"}
+
+
+# =========================================================
+# Sensitive condition reveal - minimum-necessary display: behavioral
+# health / substance-use conditions are masked in the UI by default and
+# require an explicit, audited action to view. This is NOT real per-user
+# access control (this POC has one shared login, not per-nurse accounts) -
+# it's a defense-in-depth display + accountability measure that a real
+# RBAC layer could sit behind later.
+# =========================================================
+class RevealRequest(BaseModel):
+    nurse_id: int
+
+
+@router.post("/api/conditions/{condition_id}/reveal")
+def reveal_condition(condition_id: int, payload: RevealRequest):
+    condition = db.fetch_one(
+        "SELECT condition_id, member_id, is_sensitive FROM conditions WHERE condition_id = %s",
+        (condition_id,),
+    )
+    if not condition:
+        raise HTTPException(status_code=404, detail="Condition not found")
+    db.execute(
+        """
+        INSERT INTO audit_log (entity_type, entity_id, action, performed_by, details)
+        VALUES ('conditions', %s, 'revealed_sensitive', %s, %s)
+        """,
+        (condition_id, payload.nurse_id, _json({"member_id": condition["member_id"]})),
+    )
+    return {"condition_id": condition_id, "status": "reveal_logged"}
+
+
+# =========================================================
 # Calls  (BRD 9.3 / 9.4 - Call Prep + Script)
 # =========================================================
 class CreateCallRequest(BaseModel):
@@ -272,6 +345,20 @@ class CreateCallRequest(BaseModel):
 
 @router.post("/api/calls")
 def create_call(payload: CreateCallRequest):
+    member = db.fetch_one(
+        "SELECT do_not_call, consent_to_contact FROM members WHERE member_id = %s",
+        (payload.member_id,),
+    )
+    if not member:
+        raise HTTPException(status_code=404, detail="Member not found")
+    if member["do_not_call"] or not member["consent_to_contact"]:
+        raise HTTPException(
+            status_code=403,
+            detail="Cannot initiate contact: member has a do-not-call flag set "
+                   "or consent to contact is not on file. Update consent in the "
+                   "Profile tab if this is incorrect.",
+        )
+
     row = db.execute_returning(
         """
         INSERT INTO calls (member_id, nurse_id, call_type, call_purpose, status, scheduled_at)
@@ -333,6 +420,10 @@ class TranscriptPayload(BaseModel):
 
 @router.post("/api/calls/{call_id}/transcript")
 def add_transcript(call_id: int, payload: TranscriptPayload):
+    call = db.fetch_one("SELECT member_id FROM calls WHERE call_id = %s", (call_id,))
+    if not call:
+        raise HTTPException(status_code=404, detail="Call not found")
+
     for line in payload.lines:
         db.execute(
             """
@@ -343,7 +434,21 @@ def add_transcript(call_id: int, payload: TranscriptPayload):
             (call_id, line.speaker, line.line_order,
              line.start_time_sec, line.end_time_sec, line.text),
         )
-    return {"call_id": call_id, "lines_added": len(payload.lines)}
+
+    # Deterministic crisis screening - runs on every transcript regardless
+    # of whether documentation gets generated afterward. See crisis_detection.py.
+    full_text = " ".join(line.text for line in payload.lines)
+    hits = crisis_detection.screen(full_text)
+    if hits:
+        db.execute(
+            """
+            INSERT INTO crisis_alerts (member_id, call_id, trigger_snippet, matched_phrases)
+            VALUES (%s, %s, %s, %s)
+            """,
+            (call["member_id"], call_id, full_text[:500], [h["category"] for h in hits]),
+        )
+
+    return {"call_id": call_id, "lines_added": len(payload.lines), "crisis_flagged": bool(hits)}
 
 
 # =========================================================
@@ -430,6 +535,46 @@ def approve_documentation(doc_id: int, payload: ApproveDocumentationRequest):
 
 
 # =========================================================
+# Crisis Escalations - see crisis_detection.py. Deliberately kept separate
+# from Next Best Actions: these need to interrupt a nurse's workflow, not
+# sit in a priority-sorted queue with everything else.
+# =========================================================
+@router.get("/api/escalations")
+def list_escalations(status: str = "open"):
+    rows = db.fetch_all(
+        """
+        SELECT ca.*, m.first_name, m.last_name
+        FROM crisis_alerts ca
+        JOIN members m ON m.member_id = ca.member_id
+        WHERE ca.status = %s
+        ORDER BY ca.created_at DESC
+        """,
+        (status,),
+    )
+    return {"escalations": rows}
+
+
+class AcknowledgeEscalationRequest(BaseModel):
+    nurse_id: int
+
+
+@router.put("/api/escalations/{alert_id}/acknowledge")
+def acknowledge_escalation(alert_id: int, payload: AcknowledgeEscalationRequest):
+    existing = db.fetch_one("SELECT alert_id FROM crisis_alerts WHERE alert_id = %s", (alert_id,))
+    if not existing:
+        raise HTTPException(status_code=404, detail="Escalation not found")
+    db.execute(
+        """
+        UPDATE crisis_alerts
+        SET status = 'acknowledged', acknowledged_by = %s, acknowledged_at = now()
+        WHERE alert_id = %s
+        """,
+        (payload.nurse_id, alert_id),
+    )
+    return {"alert_id": alert_id, "status": "acknowledged"}
+
+
+# =========================================================
 # Next Best Actions  (BRD 9.8)
 # =========================================================
 @router.post("/api/members/{member_id}/next-best-actions")
@@ -496,6 +641,44 @@ def resolve_action(action_id: int, payload: ResolveActionRequest):
     return {"action_id": action_id, "status": payload.status}
 
 
+# Outcome tracking - the feedback loop needed to ever validate whether a
+# next-best-action recommendation (and by extension the risk model behind
+# it) actually worked. Without this, "accepted" is the last thing anyone
+# ever records about a recommendation.
+class ActionOutcomeRequest(BaseModel):
+    outcome: str  # completed | not_completed | no_show
+    outcome_notes: Optional[str] = None
+    nurse_id: int
+
+
+@router.put("/api/next-best-actions/{action_id}/outcome")
+def record_action_outcome(action_id: int, payload: ActionOutcomeRequest):
+    if payload.outcome not in ("completed", "not_completed", "no_show"):
+        raise HTTPException(status_code=400, detail="outcome must be completed, not_completed, or no_show")
+    existing = db.fetch_one("SELECT status FROM next_best_actions WHERE action_id = %s", (action_id,))
+    if not existing:
+        raise HTTPException(status_code=404, detail="Action not found")
+    if existing["status"] != "accepted":
+        raise HTTPException(status_code=400, detail="Can only record an outcome for an accepted action")
+
+    db.execute(
+        """
+        UPDATE next_best_actions
+        SET outcome = %s, outcome_date = CURRENT_DATE, outcome_notes = %s
+        WHERE action_id = %s
+        """,
+        (payload.outcome, payload.outcome_notes, action_id),
+    )
+    db.execute(
+        """
+        INSERT INTO audit_log (entity_type, entity_id, action, performed_by, details)
+        VALUES ('next_best_actions', %s, 'outcome_recorded', %s, %s)
+        """,
+        (action_id, payload.nurse_id, _json({"outcome": payload.outcome})),
+    )
+    return {"action_id": action_id, "outcome": payload.outcome}
+
+
 # =========================================================
 # Care Gaps  (BRD 9.9 - deterministic, not LLM-based)
 # =========================================================
@@ -542,6 +725,19 @@ def get_dashboard():
     accepted_actions = db.fetch_one(
         "SELECT COUNT(*) AS count FROM next_best_actions WHERE status = 'accepted'"
     )
+    open_escalations = db.fetch_one(
+        "SELECT COUNT(*) AS count FROM crisis_alerts WHERE status = 'open'"
+    )
+    outcome_stats = db.fetch_one(
+        """
+        SELECT COUNT(*) FILTER (WHERE outcome = 'completed') AS completed, COUNT(*) AS total
+        FROM next_best_actions WHERE status = 'accepted' AND outcome IS NOT NULL
+        """
+    )
+    completion_rate = (
+        round(100 * outcome_stats["completed"] / outcome_stats["total"], 1)
+        if outcome_stats["total"] else None
+    )
 
     return {
         "calls_completed": calls_completed["count"],
@@ -550,6 +746,48 @@ def get_dashboard():
         "open_care_gaps": open_care_gaps["count"],
         "pending_next_best_actions": pending_actions["count"],
         "accepted_next_best_actions": accepted_actions["count"],
+        "open_escalations": open_escalations["count"],
+        "action_completion_rate_pct": completion_rate,
+    }
+
+
+# =========================================================
+# Risk model transparency - a starting point for spotting skew across
+# plan type / geography, not a full fairness audit. See methodology_note
+# in the response; a real deployment needs demographic fields this POC
+# doesn't collect (race, ethnicity, disability status) plus proper
+# statistical parity testing before any risk model like this touches
+# real members.
+# =========================================================
+@router.get("/api/risk-model/distribution")
+def risk_model_distribution():
+    rows = db.fetch_all(
+        """
+        SELECT m.plan_type, m.state, r.risk_level, COUNT(*) AS count
+        FROM members m
+        JOIN LATERAL (
+            SELECT risk_level FROM risk_scores rs
+            WHERE rs.member_id = m.member_id
+            ORDER BY rs.score_date DESC LIMIT 1
+        ) r ON true
+        GROUP BY m.plan_type, m.state, r.risk_level
+        ORDER BY m.plan_type, m.state, r.risk_level
+        """
+    )
+    return {
+        "distribution": rows,
+        "methodology_note": (
+            "Seeded members use manually curated risk scores (model_version "
+            "'poc-rules-v1'). FHIR-imported members use a simple heuristic - "
+            "condition_count * 15 + a recency bonus, capped at 95 (model_version "
+            "'fhir-import-v1', see fhir_import.py). Neither is a validated "
+            "clinical risk model. This endpoint groups current risk_level by "
+            "plan_type/state as a starting point for spotting skew - it is not "
+            "a fairness audit. A real deployment needs demographic fields this "
+            "POC doesn't collect (race, ethnicity, disability status) plus "
+            "statistical parity testing before this kind of scoring touches "
+            "real members."
+        ),
     }
 
 

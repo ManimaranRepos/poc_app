@@ -105,12 +105,24 @@ def summarize_member(member_context: dict) -> dict:
 # =========================================================
 def generate_call_prep(member_context: dict, call_purpose: str) -> dict:
     member_context = {**member_context, "call_purpose": call_purpose}
+    language = (member_context.get("demographics") or {}).get("language_preference") or "English"
+    language_instruction = ""
+    if language.strip().lower() != "english":
+        language_instruction = (
+            f" The member's preferred language is {language}. Write the "
+            f"'call_script' section entirely in {language} - the nurse will read "
+            f"it aloud to the member and it needs to be understood directly, not "
+            f"translated on the fly. Keep every other field (purpose_of_call, "
+            f"recommended_questions, likely_concerns, potential_barriers, "
+            f"member_preferences_notes) in English, since those are for the "
+            f"nurse's internal reference only."
+        )
     return _call_llm(
         task_instruction=(
             "Prepare this outbound call for a care management nurse. Adapt tone and content "
             "to the member's age, condition(s), recent hospitalization status, language "
             "preference, and enrolled program. Produce both a call prep brief and a "
-            "structured call script."
+            "structured call script." + language_instruction
         ),
         member_context=member_context,
         output_schema_hint="""{

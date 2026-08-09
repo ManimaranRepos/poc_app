@@ -4,6 +4,7 @@
 -- =========================================================
 
 DROP TABLE IF EXISTS audit_log CASCADE;
+DROP TABLE IF EXISTS crisis_alerts CASCADE;
 DROP TABLE IF EXISTS next_best_actions CASCADE;
 DROP TABLE IF EXISTS ai_documentation CASCADE;
 DROP TABLE IF EXISTS ai_call_prep CASCADE;
@@ -38,6 +39,9 @@ CREATE TABLE members (
     plan_type            VARCHAR(50),         -- e.g. Medicare Advantage, Medicaid, Commercial
     enrolled_programs    TEXT[],              -- e.g. {'Diabetes Management','CHF Program'}
     source_system        VARCHAR(50) DEFAULT 'seed_data', -- seed_data, fhir_sync, etc.
+    consent_to_contact   BOOLEAN DEFAULT true,
+    do_not_call          BOOLEAN DEFAULT false,
+    preferred_contact_time VARCHAR(20) DEFAULT 'anytime',
     created_at           TIMESTAMP DEFAULT now()
 );
 
@@ -47,7 +51,9 @@ CREATE TABLE conditions (
     icd_code         VARCHAR(10),
     description      VARCHAR(255),
     diagnosed_date   DATE,
-    status           VARCHAR(20) DEFAULT 'active'  -- active, resolved
+    status           VARCHAR(20) DEFAULT 'active',  -- active, resolved
+    is_sensitive       BOOLEAN DEFAULT false,          -- behavioral health / substance use -> masked by default in UI
+    sensitive_category   VARCHAR(30)                      -- 'behavioral_health', 'substance_use'
 );
 
 CREATE TABLE admissions (
@@ -190,7 +196,22 @@ CREATE TABLE next_best_actions (
     status                        VARCHAR(20) DEFAULT 'pending', -- pending, accepted, rejected
     recommended_at                  TIMESTAMP DEFAULT now(),
     resolved_by                        INT REFERENCES nurses(nurse_id),
-    resolved_at                           TIMESTAMP
+    resolved_at                           TIMESTAMP,
+    outcome                                VARCHAR(20),   -- completed, not_completed, no_show (set after acceptance)
+    outcome_date                            DATE,
+    outcome_notes                            TEXT
+);
+
+CREATE TABLE crisis_alerts (
+    alert_id         SERIAL PRIMARY KEY,
+    member_id        INT NOT NULL REFERENCES members(member_id) ON DELETE CASCADE,
+    call_id          INT REFERENCES calls(call_id) ON DELETE SET NULL,
+    trigger_snippet  TEXT,
+    matched_phrases  TEXT[],
+    status           VARCHAR(20) DEFAULT 'open',  -- open, acknowledged
+    created_at       TIMESTAMP DEFAULT now(),
+    acknowledged_by  INT REFERENCES nurses(nurse_id),
+    acknowledged_at  TIMESTAMP
 );
 
 -- =========================================================
@@ -219,3 +240,4 @@ CREATE INDEX idx_calls_nurse ON calls(nurse_id);
 CREATE INDEX idx_transcripts_call ON call_transcripts(call_id);
 CREATE INDEX idx_nba_member_status ON next_best_actions(member_id, status);
 CREATE INDEX idx_risk_scores_member_date ON risk_scores(member_id, score_date DESC);
+CREATE INDEX idx_crisis_alerts_status ON crisis_alerts(status);

@@ -78,6 +78,21 @@ def _icd_coding(condition: dict) -> tuple:
     return coding.get("code"), coding.get("display") or condition.get("code", {}).get("text")
 
 
+def _classify_sensitivity(icd_code: str | None) -> tuple:
+    """Flag behavioral-health/substance-use conditions for UI masking +
+    audit-on-reveal. Same F-code heuristic as db.ensure_schema()'s backfill
+    for seed data - kept in sync so newly-imported and pre-existing
+    conditions are tagged consistently."""
+    if not icd_code:
+        return False, None
+    code = icd_code.upper()
+    if code.startswith("F1"):
+        return True, "substance_use"
+    if code.startswith("F"):
+        return True, "behavioral_health"
+    return False, None
+
+
 def _as_date(value: str | None) -> date | None:
     if not value:
         return None
@@ -158,12 +173,16 @@ def import_fhir_bundle(bundle: dict) -> dict:
         status = (
             c.get("clinicalStatus", {}).get("coding", [{}])[0].get("code", "active")
         )
+        is_sensitive, sensitive_category = _classify_sensitivity(icd_code)
         db.execute(
             """
-            INSERT INTO conditions (member_id, icd_code, description, diagnosed_date, status)
-            VALUES (%s, %s, %s, %s, %s)
+            INSERT INTO conditions
+                (member_id, icd_code, description, diagnosed_date, status,
+                 is_sensitive, sensitive_category)
+            VALUES (%s, %s, %s, %s, %s, %s, %s)
             """,
-            (member_id, icd_code, description, _as_date(c.get("onsetDateTime")), status),
+            (member_id, icd_code, description, _as_date(c.get("onsetDateTime")), status,
+             is_sensitive, sensitive_category),
         )
 
     for m in med_requests:

@@ -127,7 +127,51 @@ BAA with the EHR vendor, OAuth2/SMART-on-FHIR app registration, and moving
 this whole app out of "demo-grade" mode (see the Security section above) —
 none of which applies here since every bundle is fictional.
 
-## 5. Try it
+## 5. Clinical & governance features
+
+Added after a "what would a healthcare expert actually require here"
+review. Each is real (not just a display element), but scoped to what's
+honestly achievable without a full multi-user account system:
+
+- **Crisis escalation.** Every call transcript is screened with a
+  deterministic keyword matcher (`crisis_detection.py`) for suicidal
+  ideation, self-harm, overdose, and similar risk language — independent of
+  whatever the LLM does or doesn't notice. A match creates a `crisis_alerts`
+  row and surfaces a persistent red banner across the whole app (not buried
+  in Next Best Actions) until a nurse acknowledges it. Try it: paste a
+  transcript containing a phrase like *"I don't want to be here anymore"*
+  or *"I took extra pills"* into the Documentation tab.
+- **Sensitive-condition masking.** Behavioral health and substance-use
+  conditions (ICD-10 `F` codes) are hidden by default in the Profile tab
+  behind a "Reveal" click, and every reveal is written to `audit_log`. This
+  is minimum-necessary display + accountability, **not** real role-based
+  access control — this POC has one shared login, not per-nurse accounts,
+  so true RBAC isn't achievable here. A production system needs actual
+  per-user roles behind this.
+- **Outcome tracking.** Accepted Next Best Actions can be marked
+  Completed / Not completed / No-show (`outcome`, `outcome_date`,
+  `outcome_notes` on `next_best_actions`). The dashboard shows an Action
+  Completion Rate. Without this, "accepted" was the last thing the system
+  ever recorded about a recommendation — no way to know if it worked.
+- **Risk model transparency.** `GET /api/risk-model/distribution` groups
+  current risk levels by plan type and state as a starting point for
+  spotting skew, and returns a `methodology_note` documenting exactly how
+  scores are produced (curated for seed data, a simple heuristic for
+  FHIR-imported members). This is not a fairness audit — a real one needs
+  demographic fields this POC doesn't collect plus proper statistical
+  testing — but it's a real starting point, not a black box.
+- **Language-aware call scripts.** `llm.py`'s call-prep prompt now writes
+  the `call_script` section (what the nurse reads aloud) in the member's
+  `language_preference` when it isn't English, while keeping internal notes
+  in English. Ahmed Hassan's seed record is Arabic-preferring — use him to
+  see it in action.
+- **Consent & contactability.** `members.consent_to_contact`,
+  `do_not_call`, and `preferred_contact_time` are editable from the Profile
+  tab and **enforced**, not just displayed: `POST /api/calls` returns 403
+  if a member has opted out or has no consent on file, blocking call prep
+  before it starts.
+
+## 6. Try it
 
 1. Click a member in the worklist (Maria Lopez is the highest-risk demo scenario — recent
    CHF admission, unfilled diuretic, no PCP follow-up).

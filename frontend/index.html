@@ -253,6 +253,23 @@
 
   .profile-address { margin: 2px 0 14px; }
 
+  /* ---------- Escalation banner ---------- */
+  #escalation-banner .card {
+    border-color: var(--high);
+    background: var(--high-soft);
+  }
+  #escalation-banner h2 { color: var(--high); }
+
+  /* ---------- Consent form ---------- */
+  .consent-field { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .consent-field input[type="checkbox"] { width: auto; margin: 0; }
+  .consent-field label { font-size: 13px; color: var(--text); margin: 0; }
+  select {
+    width: 100%; padding: 9px 11px; border: 1px solid var(--border);
+    border-radius: var(--radius-sm); font-family: inherit; font-size: 13px;
+    margin-bottom: 10px; background: var(--surface); color: var(--text);
+  }
+
   /* ---------- Login ---------- */
   #login-gate {
     max-width: 380px; margin: 9vh auto; text-align: center;
@@ -294,6 +311,8 @@
 </div>
 
 <div id="app-root" class="layout" style="display:none;">
+  <div id="escalation-banner" style="display:none; grid-column: 1 / -1;"></div>
+
   <!-- LEFT: Worklist -->
   <div>
     <div class="card">
@@ -318,8 +337,10 @@ const API = new URLSearchParams(location.search).get("api")
   || (location.hostname === "localhost" ? "http://localhost:8000/api" : "https://poc-app-backend.onrender.com/api");
 const NURSE_ID = 1; // demo nurse (Jane Whitfield)
 let currentMemberId = null;
+let currentMember = null;
 let currentCallId = null;
 let currentDocId = null;
+let revealedConditions = new Set();
 
 // ---------- HTML escaping (every value that comes from the DB or an LLM
 // response is untrusted by the time it reaches the DOM - always escape
@@ -409,7 +430,14 @@ async function api(path, opts = {}) {
     requireLogin();
     throw new Error("Not authenticated");
   }
-  if (!res.ok) throw new Error(`${path} failed: ${res.status}`);
+  if (!res.ok) {
+    let detail = `${path} failed: ${res.status}`;
+    try {
+      const body = await res.json();
+      if (body && body.detail) detail = body.detail;
+    } catch (_) { /* body wasn't JSON - keep the generic message */ }
+    throw new Error(detail);
+  }
   return res.json();
 }
 
@@ -444,11 +472,53 @@ async function loadDashboard() {
     <div class="kpi"><div class="num">${esc(d.pending_next_best_actions)}</div><div class="label">Pending Actions</div></div>
     <div class="kpi"><div class="num">${esc(d.accepted_next_best_actions)}</div><div class="label">Accepted Actions</div></div>
     <div class="kpi"><div class="num">${d.avg_handling_time_seconds ? esc(Math.round(d.avg_handling_time_seconds/60)) + 'm' : '-'}</div><div class="label">Avg Handling Time</div></div>
+    <div class="kpi"><div class="num" style="${d.open_escalations ? 'color:var(--high)' : ''}">${esc(d.open_escalations)}</div><div class="label">Open Escalations</div></div>
+    <div class="kpi"><div class="num">${d.action_completion_rate_pct != null ? esc(d.action_completion_rate_pct) + '%' : '—'}</div><div class="label">Action Completion Rate</div></div>
   `;
+  loadEscalations();
+}
+
+// ---------- Crisis escalations ----------
+async function loadEscalations() {
+  const banner = document.getElementById("escalation-banner");
+  try {
+    const data = await api("/escalations?status=open");
+    if (!data.escalations.length) {
+      banner.style.display = "none";
+      banner.innerHTML = "";
+      return;
+    }
+    banner.style.display = "block";
+    banner.innerHTML = `
+      <div class="card">
+        <h2>🚨 ${data.escalations.length} Urgent Escalation${data.escalations.length > 1 ? "s" : ""}</h2>
+        ${data.escalations.map(e => `
+          <div class="action-row">
+            <div>
+              <strong>${esc(e.first_name)} ${esc(e.last_name)}</strong>
+              <div class="muted">${esc((e.matched_phrases || []).join(", "))} — "${esc((e.trigger_snippet || "").slice(0, 140))}${(e.trigger_snippet || "").length > 140 ? "…" : ""}"</div>
+            </div>
+            <button onclick="acknowledgeEscalation(${e.alert_id})">Acknowledge</button>
+          </div>
+        `).join("")}
+      </div>
+    `;
+  } catch (e) {
+    banner.style.display = "none";
+  }
+}
+
+async function acknowledgeEscalation(alertId) {
+  await api(`/escalations/${alertId}/acknowledge`, {
+    method: "PUT",
+    body: JSON.stringify({ nurse_id: NURSE_ID }),
+  });
+  loadEscalations();
 }
 
 // ---------- Member workspace ----------
 async function selectMember(memberId) {
+  if (memberId !== currentMemberId) revealedConditions = new Set();
   currentMemberId = memberId;
   document.querySelectorAll(".worklist-item").forEach(el => el.classList.remove("active"));
   document.getElementById(`wl-${memberId}`).classList.add("active");
@@ -457,6 +527,7 @@ async function selectMember(memberId) {
   workspace.innerHTML = `<div class="card">${LOADING("Loading member profile...")}</div>`;
 
   const member = await api(`/members/${memberId}`);
+  currentMember = member;
 
   workspace.innerHTML = `
     <div class="card">
@@ -534,13 +605,51 @@ function renderProfile(member) {
       ? `<p class="muted"><span class="badge ${esc(risk.risk_level)}">${esc((risk.risk_level || "").toUpperCase())}</span> score ${esc(risk.overall_risk_score)} — ${esc(risk.reason)}</p>`
       : `<p class="muted">No risk score on file.</p>`}
 
+    <h3 class="section-label">Contact Preferences</h3>
+    <div id="consent-view">
+      <p class="muted">
+        Contactable: <strong>${d.consent_to_contact ? "Yes" : "No"}</strong>
+        ${d.do_not_call ? ' · <span class="badge high">DO NOT CALL</span>' : ""}
+        · Preferred time: <strong>${esc(d.preferred_contact_time || "anytime")}</strong>
+      </p>
+      <button class="secondary" onclick="editConsent()">Edit</button>
+    </div>
+    <div id="consent-edit" style="display:none;">
+      <label class="muted" style="display:block;margin-bottom:4px;">Preferred contact time</label>
+      <select id="consent-time">
+        ${["anytime", "morning", "afternoon", "evening"].map(t =>
+          `<option value="${t}" ${d.preferred_contact_time === t ? "selected" : ""}>${t}</option>`
+        ).join("")}
+      </select>
+      <div class="consent-field">
+        <input type="checkbox" id="consent-contactable" ${d.consent_to_contact ? "checked" : ""} />
+        <label for="consent-contactable">Consent to contact on file</label>
+      </div>
+      <div class="consent-field">
+        <input type="checkbox" id="consent-dnc" ${d.do_not_call ? "checked" : ""} />
+        <label for="consent-dnc">Do Not Call</label>
+      </div>
+      <button onclick="saveConsent()">Save</button>
+      <button class="secondary" onclick="cancelEditConsent()">Cancel</button>
+    </div>
+
     <h3 class="section-label">Conditions (${conditions.length})</h3>
-    ${conditions.length ? conditions.map(c => `
+    ${conditions.length ? conditions.map(c => {
+      if (c.is_sensitive && !revealedConditions.has(c.condition_id)) {
+        return `
+          <div class="action-row">
+            <div><strong>🔒 Sensitive condition</strong><div class="muted">${esc(c.sensitive_category || "restricted")} · masked by default</div></div>
+            <button class="secondary" onclick="revealCondition(${c.condition_id})">Reveal</button>
+          </div>
+        `;
+      }
+      return `
       <div class="action-row">
-        <div><strong>${esc(c.description)}</strong><div class="muted">${esc(c.icd_code) || "—"} · diagnosed ${esc(c.diagnosed_date) || "unknown"}</div></div>
+        <div><strong>${esc(c.description)}</strong><div class="muted">${esc(c.icd_code) || "—"} · diagnosed ${esc(c.diagnosed_date) || "unknown"}${c.is_sensitive ? ` · ${esc(c.sensitive_category)}` : ""}</div></div>
         <span class="badge ${c.status === "active" ? "high" : "low"}">${esc(c.status)}</span>
       </div>
-    `).join("") : `<p class="muted">No conditions on file.</p>`}
+    `;
+    }).join("") : `<p class="muted">No conditions on file.</p>`}
 
     <h3 class="section-label">Medications (${medications.length})</h3>
     ${medications.length ? medications.map(m => `
@@ -558,6 +667,36 @@ function renderProfile(member) {
       </div>
     `).join("") : `<p class="muted">No admissions on file.</p>`}
   `;
+}
+
+function editConsent() {
+  document.getElementById("consent-view").style.display = "none";
+  document.getElementById("consent-edit").style.display = "block";
+}
+
+function cancelEditConsent() {
+  document.getElementById("consent-edit").style.display = "none";
+  document.getElementById("consent-view").style.display = "block";
+}
+
+async function saveConsent() {
+  const consent_to_contact = document.getElementById("consent-contactable").checked;
+  const do_not_call = document.getElementById("consent-dnc").checked;
+  const preferred_contact_time = document.getElementById("consent-time").value;
+  await api(`/members/${currentMemberId}/consent`, {
+    method: "PUT",
+    body: JSON.stringify({ consent_to_contact, do_not_call, preferred_contact_time, nurse_id: NURSE_ID }),
+  });
+  selectMember(currentMemberId);
+}
+
+async function revealCondition(conditionId) {
+  await api(`/conditions/${conditionId}/reveal`, {
+    method: "POST",
+    body: JSON.stringify({ nurse_id: NURSE_ID }),
+  });
+  revealedConditions.add(conditionId);
+  selectMember(currentMemberId);
 }
 
 async function loadSummary() {
@@ -598,7 +737,7 @@ async function startCallPrep() {
       <ul>${(p.recommended_questions||[]).map(q => `<li>${esc(q)}</li>`).join("")}</ul>
       <p><strong>Likely concerns:</strong> ${esc((p.likely_concerns||[]).join(", "))}</p>
       <p><strong>Est. duration:</strong> ${esc(p.estimated_duration_minutes)} min</p>
-      <h3 class="section-label">Script</h3>
+      <h3 class="section-label">Script${currentMember && currentMember.demographics.language_preference && currentMember.demographics.language_preference.toLowerCase() !== "english" ? ` (in ${esc(currentMember.demographics.language_preference)})` : ""}</h3>
       <pre>${esc(JSON.stringify(p.call_script, null, 2))}</pre>
       <p class="muted">call_id = ${esc(currentCallId)} (used for documentation step below)</p>
     `;
@@ -671,11 +810,16 @@ async function loadNextBestActions(existingOnly = false) {
         <div>
           <strong>${esc(a.action_type)}</strong> <span class="badge ${esc(a.priority)}">${esc(a.priority)}</span>
           <div class="muted">${esc(a.reasoning || a.description || "")}</div>
+          ${a.status === "accepted" && a.outcome ? `<div class="muted">Outcome: <strong>${esc(a.outcome.replace(/_/g, " "))}</strong>${a.outcome_notes ? " — " + esc(a.outcome_notes) : ""}</div>` : ""}
         </div>
         <div>
           ${a.status === "pending" || !a.status ? `
             <button onclick="resolveAction(${a.action_id}, 'accepted')">Accept</button>
             <button class="reject" onclick="resolveAction(${a.action_id}, 'rejected')">Reject</button>
+          ` : a.status === "accepted" && !a.outcome ? `
+            <button class="secondary" onclick="recordOutcome(${a.action_id}, 'completed')">✅ Completed</button>
+            <button class="secondary" onclick="recordOutcome(${a.action_id}, 'not_completed')">Not done</button>
+            <button class="secondary" onclick="recordOutcome(${a.action_id}, 'no_show')">No-show</button>
           ` : `<span class="muted">${esc(a.status)}</span>`}
         </div>
       </div>
@@ -689,6 +833,15 @@ async function resolveAction(actionId, status) {
   await api(`/next-best-actions/${actionId}`, {
     method: "PUT",
     body: JSON.stringify({ status, nurse_id: NURSE_ID }),
+  });
+  loadNextBestActions(true);
+  loadDashboard();
+}
+
+async function recordOutcome(actionId, outcome) {
+  await api(`/next-best-actions/${actionId}/outcome`, {
+    method: "PUT",
+    body: JSON.stringify({ outcome, nurse_id: NURSE_ID }),
   });
   loadNextBestActions(true);
   loadDashboard();
