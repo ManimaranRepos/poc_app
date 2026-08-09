@@ -24,6 +24,10 @@
     --medium-soft: #fef3c7;
     --low: #15803d;
     --low-soft: #dcfce7;
+    --dashboard-accent: #0ea5e9;
+    --dashboard-accent-soft: #e0f2fe;
+    --worklist-accent: #d97706;
+    --worklist-accent-soft: #fef3c7;
     --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
     --shadow-md: 0 4px 14px rgba(15, 23, 42, 0.08);
     --radius-lg: 14px;
@@ -51,6 +55,10 @@
       --medium-soft: #3a2c0c;
       --low: #4ade80;
       --low-soft: #10301c;
+      --dashboard-accent: #38bdf8;
+      --dashboard-accent-soft: #0c2536;
+      --worklist-accent: #fbbf24;
+      --worklist-accent-soft: #3a2c0c;
       --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
       --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.45);
       color-scheme: dark;
@@ -149,6 +157,27 @@
     gap: 10px; margin-bottom: 12px;
   }
   .card-title { display: flex; align-items: center; gap: 8px; margin: 0; }
+
+  /* ---------- Distinct identity per left-column section: same card
+     shape/shadow/spacing everywhere (stays one cohesive app), but each
+     gets its own accent + tinted header wash tied to what it's for. ---------- */
+  .card-nurse-profile {
+    border-top: 3px solid var(--accent);
+    background: linear-gradient(180deg, var(--accent-soft) 0%, var(--surface) 110px);
+  }
+  .card-nurse-profile > .card-header h2 { color: var(--accent); }
+
+  .card-dashboard {
+    border-top: 3px solid var(--dashboard-accent);
+    background: linear-gradient(180deg, var(--dashboard-accent-soft) 0%, var(--surface) 90px);
+  }
+  .card-dashboard > .card-header h2 { color: var(--dashboard-accent); }
+
+  .card-worklist {
+    border-top: 3px solid var(--worklist-accent);
+    background: linear-gradient(180deg, var(--worklist-accent-soft) 0%, var(--surface) 140px);
+  }
+  .card-worklist > .card-header h2 { color: var(--worklist-accent); }
 
   h2 { font-size: 15px; margin: 0; font-weight: 650; letter-spacing: 0.005em; }
   h3.section-label {
@@ -361,17 +390,17 @@
 
   <!-- LEFT: Nurse Profile + Dashboard + Worklist -->
   <div>
-    <div class="card">
-      <div class="card-header"><h2>Nurse Profile</h2></div>
+    <div class="card card-nurse-profile">
+      <div class="card-header"><h2>👤 Nurse Profile</h2></div>
       <div id="nurse-profile"><div class="loading"><span class="spinner"></span>Loading...</div></div>
     </div>
-    <div class="card">
-      <div class="card-header"><h2>Dashboard</h2></div>
+    <div class="card card-dashboard">
+      <div class="card-header"><h2>📊 Dashboard</h2></div>
       <div id="dashboard" class="kpis"><div class="loading"><span class="spinner"></span>Loading...</div></div>
       <div id="dashboard-detail"></div>
     </div>
-    <div class="card">
-      <div class="card-header"><h2>Worklist</h2></div>
+    <div class="card card-worklist">
+      <div class="card-header"><h2>🗂️ Worklist</h2></div>
       <div id="worklist"><div class="loading"><span class="spinner"></span>Loading...</div></div>
     </div>
     <div class="card">
