@@ -363,6 +363,11 @@
     border-radius: var(--radius-sm); font-family: inherit; font-size: 13px;
     margin-bottom: 10px; background: var(--surface); color: var(--text);
   }
+  .nurse-switcher-select {
+    width: auto; flex: 1; margin: 0 4px; padding: 5px 8px;
+    font-size: 12.5px; font-weight: 600; color: var(--accent);
+    border-color: var(--border);
+  }
 
   /* ---------- Login ---------- */
   #login-gate {
@@ -413,7 +418,11 @@
   <!-- LEFT: Nurse Profile + Dashboard + Worklist -->
   <div>
     <div class="card card-nurse-profile collapsible">
-      <div class="card-header"><h2>👤 Nurse Profile</h2><button class="card-toggle" onclick="toggleCard(this)" aria-label="Collapse Nurse Profile">▾</button></div>
+      <div class="card-header">
+        <h2>👤 Nurse Profile</h2>
+        <select id="nurse-switcher" class="nurse-switcher-select" onchange="switchNurse(this.value)" aria-label="Switch nurse"></select>
+        <button class="card-toggle" onclick="toggleCard(this)" aria-label="Collapse Nurse Profile">▾</button>
+      </div>
       <div id="nurse-profile"><div class="loading"><span class="spinner"></span>Loading...</div></div>
     </div>
     <div class="card card-dashboard collapsible">
@@ -444,7 +453,7 @@
 // Override with ?api=https://your-backend.onrender.com/api for one-off testing.
 const API = new URLSearchParams(location.search).get("api")
   || (location.hostname === "localhost" ? "http://localhost:8000/api" : "https://poc-app-backend.onrender.com/api");
-const NURSE_ID = 1; // demo nurse (Jane Whitfield)
+let NURSE_ID = Number(sessionStorage.getItem("nurseId")) || 1; // demo nurse (Jane Whitfield by default)
 let currentMemberId = null;
 let currentMember = null;
 let currentCallId = null;
@@ -586,6 +595,25 @@ async function loadWorklist() {
 }
 
 // ---------- Nurse Profile (counterpart to the member Profile tab) ----------
+// ---------- Nurse switcher ----------
+async function loadNurseList() {
+  const sel = document.getElementById("nurse-switcher");
+  try {
+    const data = await api("/nurses");
+    sel.innerHTML = data.nurses.map(n =>
+      `<option value="${n.nurse_id}" ${n.nurse_id === NURSE_ID ? "selected" : ""}>${esc(n.name)}</option>`
+    ).join("");
+  } catch (e) {
+    sel.innerHTML = `<option value="${NURSE_ID}">Nurse ${NURSE_ID}</option>`;
+  }
+}
+
+function switchNurse(nurseId) {
+  NURSE_ID = Number(nurseId);
+  sessionStorage.setItem("nurseId", NURSE_ID);
+  loadNurseProfile();
+}
+
 async function loadNurseProfile() {
   const el = document.getElementById("nurse-profile");
   try {
@@ -1183,6 +1211,7 @@ if (getAuthHeader()) {
   loadWorklist().catch(() => {});
   loadDashboard().catch(() => {});
   loadNurseProfile().catch(() => {});
+  loadNurseList().catch(() => {});
 } else {
   document.getElementById("login-user").focus();
 }

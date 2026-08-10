@@ -218,6 +218,13 @@ def get_member_context(member_id: int) -> dict:
 # Reuses the existing `nurses` table (already seeded, previously only used
 # for attribution) plus a rollup of this nurse's own activity.
 # =========================================================
+@router.get("/api/nurses")
+def list_nurses():
+    return {"nurses": db.fetch_all(
+        "SELECT nurse_id, name, role, team FROM nurses ORDER BY name"
+    )}
+
+
 @router.get("/api/nurses/{nurse_id}")
 def get_nurse_profile(nurse_id: int):
     nurse = db.fetch_one("SELECT * FROM nurses WHERE nurse_id = %s", (nurse_id,))
