@@ -228,7 +228,9 @@ honestly achievable without a full multi-user account system:
 3. Click **Generate Call Prep + Script** — creates a `calls` row and an AI-generated prep +
    script.
 4. Paste a mock transcript (or use the one for Maria, see below) and click **Generate SOAP
-   Note Draft** — edit the draft, then **Approve & Save**.
+   Note Draft** — edit the draft, then **Approve & Save**. The transcript field is manual
+   entry in this POC; it's designed to be populated by a live medical speech-to-text
+   service in production, e.g. [AWS Transcribe Medical](https://aws.amazon.com/transcribe/medical/).
 5. Click **Get / Refresh Recommendations** under Next Best Actions — accept or reject each
    one.
 6. Watch the Dashboard numbers update.

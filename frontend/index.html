@@ -6,61 +6,117 @@
 <meta name="color-scheme" content="light dark" />
 <title>Care Management Assistant - POC</title>
 <style>
+  /* ==========================================================
+     "Care Console" visual language - editorial/clinical paper+ink
+     system with a semantic five-color palette that ALSO carries
+     meaning: teal=system/deterministic data, violet=AI-drafted
+     (needs review), coral=high severity, amber=medium severity,
+     sage=low severity/adherent. See .card--system/--ai/--approved
+     ("provenance rail") below - every card that shows AI output,
+     system-computed data, or nurse-approved content is tagged with
+     which one it is, so a nurse can tell at a glance what's been
+     verified vs. what still needs review.
+     No external fonts/images - system font fallbacks stand in for
+     the reference mockup's Newsreader/IBM Plex so the app stays a
+     single self-contained file with zero network dependency.
+     ========================================================== */
   :root {
-    --bg: #f1f4f9;
-    --surface: #ffffff;
-    --surface-alt: #f8fafc;
-    --border: #e3e8f0;
-    --text: #0f172a;
-    --text-muted: #5b6576;
-    --text-subtle: #93a0b4;
-    --accent: #4f46e5;
-    --accent-hover: #4338ca;
-    --accent-soft: #eef0ff;
+    --paper: #f1f3f2;
+    --paper-raised: #ffffff;
+    --paper-alt: #e8ebe9;
+    --ink: #16231f;
+    --ink-soft: #4a5751;
+    --ink-faint: #8a9590;
+    --hairline: #dadfdc;
+    --hairline-strong: #c3cac6;
+
+    --teal: #0f6f63;
+    --teal-bg: #e1f0ec;
+    --teal-ink: #073f38;
+
+    --violet: #5b4b8a;
+    --violet-bg: #ece9f5;
+    --violet-ink: #34294f;
+
+    --coral: #c1442b;
+    --coral-bg: #fbeae6;
+    --coral-ink: #6b2415;
+
+    --amber: #b8790f;
+    --amber-bg: #fbf1df;
+    --amber-ink: #63400a;
+
+    --sage: #4b7b4e;
+    --sage-bg: #e7f1e7;
+    --sage-ink: #274329;
+
+    /* Legacy token names kept so the rest of the stylesheet (buttons,
+       inputs, tabs, focus rings) doesn't need touching everywhere -
+       they now point at the palette above instead of the old indigo
+       theme. --accent = teal (primary interactive + system color,
+       same dual role the reference mockup gives teal). */
+    --bg: var(--paper);
+    --surface: var(--paper-raised);
+    --surface-alt: var(--paper-alt);
+    --border: var(--hairline);
+    --text: var(--ink);
+    --text-muted: var(--ink-soft);
+    --text-subtle: var(--ink-faint);
+    --accent: var(--teal);
+    --accent-hover: #0b5850;
+    --accent-soft: var(--teal-bg);
     --accent-contrast: #ffffff;
-    --high: #dc2626;
-    --high-soft: #fee2e2;
-    --medium: #b45309;
-    --medium-soft: #fef3c7;
-    --low: #15803d;
-    --low-soft: #dcfce7;
-    --dashboard-accent: #0ea5e9;
-    --dashboard-accent-soft: #e0f2fe;
-    --worklist-accent: #d97706;
-    --worklist-accent-soft: #fef3c7;
-    --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
-    --shadow-md: 0 4px 14px rgba(15, 23, 42, 0.08);
-    --radius-lg: 14px;
-    --radius-md: 10px;
+    --ink-hover: #2a3a34;
+    --high: var(--coral);
+    --high-soft: var(--coral-bg);
+    --medium: var(--amber);
+    --medium-soft: var(--amber-bg);
+    --low: var(--sage);
+    --low-soft: var(--sage-bg);
+
+    --font-display: Georgia, "Times New Roman", serif;
+    --font-mono: ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+
+    --radius-lg: 10px;
+    --radius-md: 8px;
     --radius-sm: 7px;
     color-scheme: light;
   }
 
   @media (prefers-color-scheme: dark) {
     :root {
-      --bg: #0a0f1c;
-      --surface: #121a2c;
-      --surface-alt: #0e1524;
-      --border: #22304a;
-      --text: #e7ebf3;
-      --text-muted: #93a0b8;
-      --text-subtle: #5f6c84;
-      --accent: #818cf8;
-      --accent-hover: #a5b4fc;
-      --accent-soft: #1c1f3d;
-      --accent-contrast: #0a0f1c;
-      --high: #f87171;
-      --high-soft: #3a1414;
-      --medium: #fbbf24;
-      --medium-soft: #3a2c0c;
-      --low: #4ade80;
-      --low-soft: #10301c;
-      --dashboard-accent: #38bdf8;
-      --dashboard-accent-soft: #0c2536;
-      --worklist-accent: #fbbf24;
-      --worklist-accent-soft: #3a2c0c;
-      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
-      --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.45);
+      --paper: #171d1a;
+      --paper-raised: #1f2622;
+      --paper-alt: #262e29;
+      --ink: #e7ece9;
+      --ink-soft: #aab6af;
+      --ink-faint: #707d76;
+      --hairline: #333d38;
+      --hairline-strong: #47534c;
+
+      --teal: #4fb3a3;
+      --teal-bg: #10302a;
+      --teal-ink: #a7ddd0;
+
+      --violet: #a596d6;
+      --violet-bg: #2a2440;
+      --violet-ink: #d3c9ef;
+
+      --coral: #e08268;
+      --coral-bg: #3a1f16;
+      --coral-ink: #f0bda9;
+
+      --amber: #e0ac4f;
+      --amber-bg: #3a2c10;
+      --amber-ink: #f0d29e;
+
+      --sage: #83b586;
+      --sage-bg: #1c2f1e;
+      --sage-ink: #b9dcbb;
+
+      --accent-hover: #6fcabb;
+      --accent-contrast: #0d1512;
+      --ink-hover: #c9d1cd;
       color-scheme: dark;
     }
   }
@@ -73,70 +129,60 @@
     margin: 0;
     min-height: 100vh;
     -webkit-font-smoothing: antialiased;
-    /* Rich but subtle background: soft brand-color gradient mesh + a tiled
-       inline-SVG illustration (heartbeat pulse line + medical cross), both
-       CSS/SVG-only (no external image request) so the app stays a single
-       self-contained file with no network dependency for its own look.
-       Cards are opaque, so this only shows in the gutters. */
     background-color: var(--bg);
-    background-image:
-      radial-gradient(circle at 8% 6%, rgba(79, 70, 229, 0.12), transparent 40%),
-      radial-gradient(circle at 92% 14%, rgba(56, 189, 248, 0.10), transparent 38%),
-      radial-gradient(circle at 50% 105%, rgba(129, 140, 248, 0.10), transparent 45%),
-      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cpath d='M0 90 L20 90 L28 62 L36 118 L46 90 L66 90 L74 70 L82 106 L90 90 L140 90' stroke='%234f46e5' stroke-opacity='0.07' stroke-width='2' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3Crect x='112' y='18' width='6' height='18' fill='%234f46e5' fill-opacity='0.07'/%3E%3Crect x='106' y='24' width='18' height='6' fill='%234f46e5' fill-opacity='0.07'/%3E%3C/svg%3E");
-    background-repeat: no-repeat, no-repeat, no-repeat, repeat;
-  }
-
-  @media (prefers-color-scheme: dark) {
-    body {
-      background-image:
-        radial-gradient(circle at 8% 6%, rgba(129, 140, 248, 0.16), transparent 40%),
-        radial-gradient(circle at 92% 14%, rgba(56, 189, 248, 0.12), transparent 38%),
-        radial-gradient(circle at 50% 105%, rgba(129, 140, 248, 0.12), transparent 45%),
-        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cpath d='M0 90 L20 90 L28 62 L36 118 L46 90 L66 90 L74 70 L82 106 L90 90 L140 90' stroke='%23818cf8' stroke-opacity='0.10' stroke-width='2' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3Crect x='112' y='18' width='6' height='18' fill='%23818cf8' fill-opacity='0.10'/%3E%3Crect x='106' y='24' width='18' height='6' fill='%23818cf8' fill-opacity='0.10'/%3E%3C/svg%3E");
-    }
   }
 
   a { color: var(--accent); }
 
+  /* Person/entity names get the editorial serif-italic display
+     treatment (stands in for Newsreader italic); everything else
+     stays the plain UI sans face. */
+  .entity-name { font-family: var(--font-display); font-style: italic; font-weight: 500; }
+  .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
   /* ---------- Header ---------- */
   header {
-    background: linear-gradient(120deg, #0f172a, #1e2450 65%, #312e81);
-    color: #f3f4f9;
+    background: var(--paper-raised);
+    color: var(--ink);
     padding: 14px 24px;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    box-shadow: var(--shadow-md);
+    border-bottom: 1px solid var(--hairline);
     position: sticky;
     top: 0;
     z-index: 20;
   }
-  .brand { display: flex; align-items: center; gap: 12px; }
+  .brand { display: flex; align-items: baseline; gap: 12px; }
   .brand-mark {
-    width: 34px; height: 34px; border-radius: 10px;
-    background: rgba(255, 255, 255, 0.12);
-    display: flex; align-items: center; justify-content: center;
-    font-size: 17px;
-    border: 1px solid rgba(255, 255, 255, 0.18);
+    width: 26px; height: 26px; border-radius: 6px;
+    background: var(--teal);
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 14px;
   }
-  .brand-text h1 { margin: 0; font-size: 15px; font-weight: 650; letter-spacing: 0.01em; }
-  .brand-text p { margin: 1px 0 0; font-size: 11.5px; color: #b7c0e0; }
+  .brand-text h1 {
+    margin: 0; font-size: 18px; font-weight: 500; letter-spacing: 0.005em;
+    font-family: var(--font-display); font-style: italic;
+  }
+  .brand-text p {
+    margin: 1px 0 0; font-size: 10.5px; color: var(--ink-faint);
+    text-transform: uppercase; letter-spacing: 0.05em;
+  }
   #signout-btn {
-    background: rgba(255, 255, 255, 0.08);
-    color: #e5e9f7;
-    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: none;
+    color: var(--ink-soft);
+    border: 1px solid var(--hairline-strong);
     font-size: 12px;
     padding: 7px 12px;
   }
-  #signout-btn:hover { background: rgba(255, 255, 255, 0.16); }
+  #signout-btn:hover { background: var(--paper-alt); color: var(--ink); }
   .view-count-badge {
-    font-size: 12px; color: #cfd6f0;
-    background: rgba(255, 255, 255, 0.08);
-    border: 1px solid rgba(255, 255, 255, 0.16);
+    font-size: 12px; color: var(--ink-soft);
+    background: var(--paper-alt);
+    border: 1px solid var(--hairline);
     border-radius: 999px; padding: 5px 11px;
     display: inline-flex; align-items: center; gap: 5px;
-    font-variant-numeric: tabular-nums;
+    font-family: var(--font-mono); font-variant-numeric: tabular-nums;
   }
 
   /* ---------- Layout ---------- */
@@ -153,40 +199,40 @@
     .layout { grid-template-columns: 1fr; padding: 14px; }
   }
 
+  /* ---------- Cards + provenance rail (signature element) ----------
+     Left-edge color bar on every card: teal solid = system/deterministic
+     data, violet dashed = AI-drafted (needs nurse review), ink solid =
+     nurse-approved/final. Plain hairline-strong is the neutral default
+     for cards that don't carry a provenance meaning of their own. */
   .card {
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: var(--radius-lg);
+    border-left: 3px solid var(--hairline-strong);
+    border-radius: 0 var(--radius-lg) var(--radius-lg) 0;
     padding: 18px;
-    box-shadow: var(--shadow-sm);
     margin-bottom: 16px;
   }
+  .card--system { border-left: 3px solid var(--teal); }
+  .card--ai { border-left: 3px dashed var(--violet); }
+  .card--approved { border-left: 3px solid var(--ink); }
+
+  .provenance-tag {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 10px; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase;
+    padding: 2px 9px; border-radius: 20px; flex-shrink: 0;
+  }
+  .provenance-tag--system { background: var(--teal-bg); color: var(--teal-ink); }
+  .provenance-tag--ai { background: var(--violet-bg); color: var(--violet-ink); }
+  .provenance-tag--approved { background: var(--paper); color: var(--ink-soft); border: 1px solid var(--hairline-strong); }
+  .provenance-tag--system::before { content: "✓"; }
+  .provenance-tag--ai::before { content: "◇"; }
+  .provenance-tag--approved::before { content: "✓"; }
+
   .card-header {
     display: flex; align-items: center; justify-content: space-between;
     gap: 10px; margin-bottom: 12px;
   }
   .card-title { display: flex; align-items: center; gap: 8px; margin: 0; }
-
-  /* ---------- Distinct identity per left-column section: same card
-     shape/shadow/spacing everywhere (stays one cohesive app), but each
-     gets its own accent + tinted header wash tied to what it's for. ---------- */
-  .card-nurse-profile {
-    border-top: 3px solid var(--accent);
-    background: linear-gradient(180deg, var(--accent-soft) 0%, var(--surface) 110px);
-  }
-  .card-nurse-profile > .card-header h2 { color: var(--accent); }
-
-  .card-dashboard {
-    border-top: 3px solid var(--dashboard-accent);
-    background: linear-gradient(180deg, var(--dashboard-accent-soft) 0%, var(--surface) 90px);
-  }
-  .card-dashboard > .card-header h2 { color: var(--dashboard-accent); }
-
-  .card-worklist {
-    border-top: 3px solid var(--worklist-accent);
-    background: linear-gradient(180deg, var(--worklist-accent-soft) 0%, var(--surface) 140px);
-  }
-  .card-worklist > .card-header h2 { color: var(--worklist-accent); }
 
   .card-toggle {
     background: none; border: none; cursor: pointer; padding: 4px;
@@ -198,7 +244,19 @@
   .card.collapsed .card-toggle { transform: rotate(-90deg); }
   .card.collapsible.collapsed > *:not(.card-header) { display: none; }
 
-  h2 { font-size: 15px; margin: 0; font-weight: 650; letter-spacing: 0.005em; }
+  h2 {
+    font-size: 13px; margin: 0; font-weight: 600; color: var(--ink-soft);
+    text-transform: uppercase; letter-spacing: 0.03em;
+  }
+  .member-title {
+    font-size: 24px; font-weight: 500; color: var(--ink);
+    text-transform: none; letter-spacing: 0;
+    font-family: var(--font-display); font-style: italic;
+  }
+  .member-title .ai-tag {
+    font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-style: normal; vertical-align: middle;
+  }
   h3.section-label {
     font-size: 11px; color: var(--text-subtle); text-transform: uppercase;
     letter-spacing: 0.07em; font-weight: 700; margin: 14px 0 6px;
@@ -206,16 +264,22 @@
 
   /* ---------- Worklist ---------- */
   .worklist-item {
-    display: flex; align-items: flex-start; gap: 10px;
-    padding: 10px; border-radius: var(--radius-md); cursor: pointer;
-    border: 1px solid transparent; margin-bottom: 6px;
-    transition: background 0.12s ease, border-color 0.12s ease;
+    display: grid; grid-template-columns: 3px 1fr auto;
+    align-items: center; gap: 12px;
+    padding: 12px 14px; border-radius: var(--radius-md); cursor: pointer;
+    border: 1px solid var(--hairline); margin-bottom: 8px;
+    background: var(--surface);
+    transition: border-color 0.12s ease;
   }
-  .worklist-item:hover { background: var(--surface-alt); border-color: var(--border); }
+  .worklist-item:hover { border-color: var(--hairline-strong); }
   .worklist-item.active {
-    background: var(--accent-soft);
-    border-color: var(--accent);
+    background: var(--teal-bg);
+    border-color: var(--teal);
   }
+  .risk-rail { align-self: stretch; border-radius: 3px; min-height: 34px; }
+  .risk-rail.high { background: var(--coral); }
+  .risk-rail.medium { background: var(--amber); }
+  .risk-rail.low { background: var(--sage); }
   .avatar {
     flex: none; width: 34px; height: 34px; border-radius: 50%;
     display: flex; align-items: center; justify-content: center;
@@ -226,7 +290,10 @@
   .avatar.low { background: var(--low); }
   .worklist-item-body { min-width: 0; flex: 1; }
   .worklist-item-name { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-  .worklist-item-name strong { font-size: 13.5px; font-weight: 650; }
+  .worklist-item-name strong {
+    font-size: 15px; font-weight: 500;
+    font-family: var(--font-display); font-style: italic;
+  }
 
   .badge {
     display: inline-flex; align-items: center; gap: 4px;
@@ -240,11 +307,13 @@
 
   /* ---------- Nurse Profile ---------- */
   .nurse-profile-header { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
-  .nurse-profile-header .avatar { width: 38px; height: 38px; font-size: 13px; background: var(--accent); }
-  .nurse-profile-header strong { font-size: 14px; }
+  .nurse-profile-header .avatar { width: 38px; height: 38px; font-size: 13px; background: var(--violet); }
+  .nurse-profile-header strong {
+    font-size: 15px; font-family: var(--font-display); font-style: italic; font-weight: 500;
+  }
   .nurse-stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
   .nurse-stats .kpi { padding: 8px 10px; }
-  .nurse-stats .num { font-size: 15px; }
+  .nurse-stats .num { font-size: 15px; font-family: var(--font-mono); }
 
   /* ---------- Dashboard KPIs (GitHub-style tab strip) ---------- */
   .kpis {
@@ -262,6 +331,7 @@
     background: var(--surface-alt); color: var(--text);
     border: 1px solid var(--border); border-radius: 999px;
     padding: 1px 7px; font-size: 11.5px; font-weight: 700; line-height: 16px;
+    font-family: var(--font-mono);
   }
   .kpi.clickable { cursor: pointer; transition: color 0.12s ease, border-color 0.12s ease; }
   .kpi.clickable:hover { color: var(--text); }
@@ -273,16 +343,20 @@
   #dashboard-detail .action-row:hover { background: var(--surface-alt); }
 
   /* ---------- Buttons ---------- */
+  /* Primary action color is ink, not the teal/violet/coral/amber/sage
+     palette - those five stay reserved for provenance/severity meaning
+     so a colored button never competes with what the provenance rail
+     is trying to say. */
   button {
-    background: var(--accent); color: var(--accent-contrast); border: none;
+    background: var(--ink); color: var(--paper-raised); border: 1px solid var(--ink);
     padding: 9px 15px; border-radius: var(--radius-sm); cursor: pointer;
-    font-size: 13px; font-weight: 600; letter-spacing: 0.002em;
-    transition: background 0.12s ease, transform 0.05s ease, box-shadow 0.12s ease;
+    font-size: 12.5px; font-weight: 500; letter-spacing: 0.002em;
+    transition: background 0.12s ease, transform 0.05s ease;
   }
-  button:hover { background: var(--accent-hover); }
+  button:hover { background: var(--ink-hover); border-color: var(--ink-hover); }
   button:active { transform: translateY(1px); }
-  button.secondary { background: var(--surface-alt); color: var(--text); border: 1px solid var(--border); }
-  button.secondary:hover { background: var(--border); }
+  button.secondary { background: var(--surface); color: var(--text); border: 1px solid var(--hairline-strong); }
+  button.secondary:hover { border-color: var(--ink-faint); }
   button.reject { background: transparent; color: var(--high); border: 1px solid var(--high-soft); }
   button.reject:hover { background: var(--high-soft); }
 
@@ -348,11 +422,15 @@
   .profile-address { margin: 2px 0 14px; }
 
   /* ---------- Escalation banner ---------- */
+  /* Crisis screening is deterministic keyword matching, not an LLM call -
+     that's System provenance, which is why it's tagged that way even
+     though the coral severity color reads as urgent. */
   #escalation-banner .card {
     border-color: var(--high);
+    border-left: 3px solid var(--high);
     background: var(--high-soft);
   }
-  #escalation-banner h2 { color: var(--high); }
+  #escalation-banner h2 { color: var(--coral-ink); text-transform: none; font-size: 14px; }
 
   /* ---------- Consent form ---------- */
   .consent-field { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
@@ -378,7 +456,10 @@
     background: var(--accent-soft); color: var(--accent);
     display: flex; align-items: center; justify-content: center; font-size: 22px;
   }
-  #login-gate h2 { font-size: 18px; }
+  #login-gate h2 {
+    font-size: 20px; text-transform: none; color: var(--ink); letter-spacing: 0;
+    font-family: var(--font-display); font-style: italic; font-weight: 500;
+  }
   #login-gate p.muted { margin: 6px 0 18px; }
   #login-gate input { text-align: left; }
   #login-gate button { width: 100%; padding: 10px; margin-top: 4px; }
@@ -417,7 +498,7 @@
 
   <!-- LEFT: Nurse Profile + Dashboard + Worklist -->
   <div>
-    <div class="card card-nurse-profile collapsible">
+    <div class="card collapsible">
       <div class="card-header">
         <h2>👤 Nurse Profile</h2>
         <select id="nurse-switcher" class="nurse-switcher-select" onchange="switchNurse(this.value)" aria-label="Switch nurse"></select>
@@ -425,12 +506,12 @@
       </div>
       <div id="nurse-profile"><div class="loading"><span class="spinner"></span>Loading...</div></div>
     </div>
-    <div class="card card-dashboard collapsible">
+    <div class="card collapsible">
       <div class="card-header"><h2>📊 Dashboard</h2><button class="card-toggle" onclick="toggleCard(this)" aria-label="Collapse Dashboard">▾</button></div>
       <div id="dashboard" class="kpis"><div class="loading"><span class="spinner"></span>Loading...</div></div>
       <div id="dashboard-detail"></div>
     </div>
-    <div class="card card-worklist collapsible">
+    <div class="card collapsible">
       <div class="card-header"><h2>🗂️ Worklist</h2><button class="card-toggle" onclick="toggleCard(this)" aria-label="Collapse Worklist">▾</button></div>
       <div id="worklist"><div class="loading"><span class="spinner"></span>Loading...</div></div>
     </div>
@@ -475,6 +556,18 @@ function initials(first, last) {
 }
 
 const LOADING = label => `<div class="loading"><span class="spinner"></span>${esc(label)}</div>`;
+
+// ---------- Provenance rail helper - every card that shows AI output,
+// system-computed data, or nurse-approved content gets tagged with which
+// one it is, so a nurse can tell at a glance what's been verified vs.
+// what still needs review. ----------
+const PROVENANCE_LABEL = { system: "System", ai: "AI-drafted", approved: "Nurse-approved" };
+function provenanceTag(kind) {
+  return `<span class="provenance-tag provenance-tag--${kind}">${PROVENANCE_LABEL[kind]}</span>`;
+}
+function provenanceHeader(title, kind) {
+  return `<div class="card-header"><h3 class="section-label" style="margin:0;">${esc(title)}</h3>${provenanceTag(kind)}</div>`;
+}
 
 // ---------- Auth ----------
 function getAuthHeader() {
@@ -577,14 +670,14 @@ function renderWorklist(worklist) {
   const el = document.getElementById("worklist");
   el.innerHTML = worklist.map(m => `
     <div class="worklist-item" onclick="selectMember(${m.member_id})" id="wl-${m.member_id}">
-      <div class="avatar ${esc(m.risk_level)}">${esc(initials(m.first_name, m.last_name))}</div>
+      <div class="risk-rail ${esc(m.risk_level)}"></div>
       <div class="worklist-item-body">
         <div class="worklist-item-name">
           <strong>${esc(m.first_name)} ${esc(m.last_name)}</strong>
-          <span class="badge ${esc(m.risk_level)}">${esc((m.risk_level || "").toUpperCase())}</span>
         </div>
         <div class="muted">${esc(m.reason)}${m.source_system === "fhir_sync" ? ' <span class="ai-tag">🔗 FHIR</span>' : ""}</div>
       </div>
+      <span class="badge ${esc(m.risk_level)}">${esc((m.risk_level || "").toUpperCase())}</span>
     </div>
   `).join("");
 }
@@ -787,7 +880,11 @@ async function loadEscalations() {
     banner.style.display = "block";
     banner.innerHTML = `
       <div class="card">
-        <h2>🚨 ${data.escalations.length} Urgent Escalation${data.escalations.length > 1 ? "s" : ""}</h2>
+        <div class="card-header">
+          <h2>🚨 ${data.escalations.length} Urgent Escalation${data.escalations.length > 1 ? "s" : ""}</h2>
+          ${provenanceTag("system")}
+        </div>
+        <p class="muted" style="margin-top:-6px;">Deterministic keyword screening on the transcript, not an LLM judgment call.</p>
         ${data.escalations.map(e => `
           <div class="action-row">
             <div>
@@ -829,7 +926,7 @@ async function selectMember(memberId) {
   workspace.innerHTML = `
     <div class="card">
       <div class="card-header">
-        <h2>${esc(member.demographics.first_name)} ${esc(member.demographics.last_name)} <span class="ai-tag">${esc(member.demographics.plan_type)}</span>${member.demographics.source_system === "fhir_sync" ? ' <span class="ai-tag">🔗 Synced from FHIR</span>' : ""}</h2>
+        <h2 class="member-title">${esc(member.demographics.first_name)} ${esc(member.demographics.last_name)} <span class="ai-tag">${esc(member.demographics.plan_type)}</span>${member.demographics.source_system === "fhir_sync" ? ' <span class="ai-tag">🔗 Synced from FHIR</span>' : ""}</h2>
       </div>
       <p class="muted">Programs: ${esc((member.demographics.enrolled_programs || []).join(", ") || "None")} · Language: ${esc(member.demographics.language_preference)}</p>
 
@@ -857,6 +954,7 @@ async function selectMember(memberId) {
 
       <div id="tab-documentation" class="tab-panel">
         <textarea id="transcript-input" rows="4" placeholder="Paste or type call transcript here (nurse: ... / member: ...)"></textarea>
+        <p class="muted" style="margin:-4px 0 10px; font-size:11.5px;">This field is designed to be populated by a live medical speech-to-text service (e.g. <a href="https://aws.amazon.com/transcribe/medical/" target="_blank" rel="noopener">AWS Transcribe Medical</a>) in production - manual entry here stands in for that integration in this POC.</p>
         <button onclick="generateDocumentation()">📝 Generate SOAP Note Draft</button>
         <div id="doc-output"></div>
       </div>
@@ -959,13 +1057,15 @@ function renderProfile(member) {
     `;
     }).join("") : `<p class="muted">No conditions on file.</p>`}
 
-    <h3 class="section-label">Medications (${medications.length})</h3>
-    ${medications.length ? medications.map(m => `
-      <div class="action-row">
-        <div><strong>${esc(m.drug_name)}</strong><div class="muted">${esc(m.dosage) || "—"}</div></div>
-        <span class="badge medium">${esc(m.adherence_status)}</span>
-      </div>
-    `).join("") : `<p class="muted">No medications on file.</p>`}
+    <div class="card card--system" style="margin:14px 0;">
+      ${provenanceHeader(`Medications (${medications.length})`, "system")}
+      ${medications.length ? medications.map(m => `
+        <div class="action-row">
+          <div><strong>${esc(m.drug_name)}</strong><div class="muted">${esc(m.dosage) || "—"}</div></div>
+          <span class="badge ${m.adherence_status === "adherent" ? "low" : "high"}">${esc(m.adherence_status)}</span>
+        </div>
+      `).join("") : `<p class="muted">No medications on file.</p>`}
+    </div>
 
     <h3 class="section-label">Admissions / Encounters (${admissions.length})</h3>
     ${admissions.length ? admissions.map(a => `
@@ -1022,13 +1122,15 @@ async function loadSummary() {
     const data = await api(`/members/${currentMemberId}/summary`);
     const s = data.summary;
     out.innerHTML = `
-      <h3 class="section-label">Summary</h3>
-      <p><strong>${esc(s.headline_risk_reason)}</strong></p>
-      <p><strong>Key conditions:</strong> ${esc((s.key_conditions||[]).join(", "))}</p>
-      <p><strong>Recent events:</strong> ${esc((s.recent_events||[]).join(", "))}</p>
-      <p><strong>Medication flags:</strong> ${esc((s.medication_flags||[]).join(", "))}</p>
-      <p><strong>Open care gaps:</strong> ${esc((s.open_care_gaps||[]).join(", "))}</p>
-      <p><strong>Suggested call focus:</strong> ${esc(s.suggested_call_focus)}</p>
+      <div class="card card--ai">
+        ${provenanceHeader("Summary", "ai")}
+        <p><strong>${esc(s.headline_risk_reason)}</strong></p>
+        <p><strong>Key conditions:</strong> ${esc((s.key_conditions||[]).join(", "))}</p>
+        <p><strong>Recent events:</strong> ${esc((s.recent_events||[]).join(", "))}</p>
+        <p><strong>Medication flags:</strong> ${esc((s.medication_flags||[]).join(", "))}</p>
+        <p><strong>Open care gaps:</strong> ${esc((s.open_care_gaps||[]).join(", "))}</p>
+        <p><strong>Suggested call focus:</strong> ${esc(s.suggested_call_focus)}</p>
+      </div>
     `;
   } catch (e) {
     out.innerHTML = `<p class="muted">Could not generate summary. Check GROQ_API_KEY is set on the backend. (${esc(e.message)})</p>`;
@@ -1076,15 +1178,18 @@ async function startCallPrep() {
     const data = await api(`/calls/${currentCallId}/call-prep`, { method: "POST" });
     const p = data.prep;
     out.innerHTML = `
-      <p><strong>Purpose:</strong> ${esc(p.purpose_of_call)}</p>
-      <p><strong>Recommended questions:</strong></p>
-      <ul>${(p.recommended_questions||[]).map(q => `<li>${esc(q)}</li>`).join("")}</ul>
-      <p><strong>Likely concerns:</strong> ${esc((p.likely_concerns||[]).join(", "))}</p>
-      <p><strong>Est. duration:</strong> ${esc(p.estimated_duration_minutes)} min</p>
-      <h3 class="section-label">Script${currentMember && currentMember.demographics.language_preference && currentMember.demographics.language_preference.toLowerCase() !== "english" ? ` (in ${esc(currentMember.demographics.language_preference)})` : ""}</h3>
-      <pre>${esc(JSON.stringify(p.call_script, null, 2))}</pre>
-      <p class="muted">call_id = ${esc(currentCallId)} (used for documentation step below)</p>
-      ${renderDualLensPanel(p.patient_perspective, p.clinical_perspective)}
+      <div class="card card--ai">
+        ${provenanceHeader("Call prep", "ai")}
+        <p><strong>Purpose:</strong> ${esc(p.purpose_of_call)}</p>
+        <p><strong>Recommended questions:</strong></p>
+        <ul>${(p.recommended_questions||[]).map(q => `<li>${esc(q)}</li>`).join("")}</ul>
+        <p><strong>Likely concerns:</strong> ${esc((p.likely_concerns||[]).join(", "))}</p>
+        <p><strong>Est. duration:</strong> ${esc(p.estimated_duration_minutes)} min</p>
+        <h3 class="section-label">Script${currentMember && currentMember.demographics.language_preference && currentMember.demographics.language_preference.toLowerCase() !== "english" ? ` (in ${esc(currentMember.demographics.language_preference)})` : ""}</h3>
+        <pre>${esc(JSON.stringify(p.call_script, null, 2))}</pre>
+        <p class="muted">call_id = ${esc(currentCallId)} (used for documentation step below)</p>
+        ${renderDualLensPanel(p.patient_perspective, p.clinical_perspective)}
+      </div>
     `;
   } catch (e) {
     out.innerHTML = `<p class="muted">Could not generate call prep. (${esc(e.message)})</p>`;
@@ -1109,12 +1214,15 @@ async function generateDocumentation() {
     currentDocId = data.doc_id;
     const d = data.draft;
     out.innerHTML = `
-      <h3 class="section-label">Subjective</h3><textarea id="soap-s">${esc(d.soap_subjective||"")}</textarea>
-      <h3 class="section-label">Objective</h3><textarea id="soap-o">${esc(d.soap_objective||"")}</textarea>
-      <h3 class="section-label">Assessment</h3><textarea id="soap-a">${esc(d.soap_assessment||"")}</textarea>
-      <h3 class="section-label">Plan</h3><textarea id="soap-p">${esc(d.soap_plan||"")}</textarea>
-      <button onclick="approveDocumentation()">✅ Approve & Save (Nurse Review)</button>
-      <div id="approve-status"></div>
+      <div class="card card--ai" id="doc-card">
+        <div class="card-header" id="doc-card-header"><h3 class="section-label" style="margin:0;">Documentation</h3>${provenanceTag("ai")}</div>
+        <h3 class="section-label">Subjective</h3><textarea id="soap-s">${esc(d.soap_subjective||"")}</textarea>
+        <h3 class="section-label">Objective</h3><textarea id="soap-o">${esc(d.soap_objective||"")}</textarea>
+        <h3 class="section-label">Assessment</h3><textarea id="soap-a">${esc(d.soap_assessment||"")}</textarea>
+        <h3 class="section-label">Plan</h3><textarea id="soap-p">${esc(d.soap_plan||"")}</textarea>
+        <button onclick="approveDocumentation()">✅ Approve & Save (Nurse Review)</button>
+        <div id="approve-status"></div>
+      </div>
     `;
   } catch (e) {
     out.innerHTML = `<p class="muted">Could not generate documentation. (${esc(e.message)})</p>`;
@@ -1134,6 +1242,13 @@ async function approveDocumentation() {
       nurse_edited: true,
     }),
   });
+  // Flip the provenance rail in place (AI-drafted -> Nurse-approved)
+  // without re-rendering, so the nurse's own edits stay visible.
+  const card = document.getElementById("doc-card");
+  card.classList.remove("card--ai");
+  card.classList.add("card--approved");
+  document.getElementById("doc-card-header").innerHTML =
+    `<h3 class="section-label" style="margin:0;">Documentation</h3>${provenanceTag("approved")}`;
   status.innerHTML = `<p class="muted">✅ Approved and saved to the system of record.</p>`;
 }
 
@@ -1150,25 +1265,30 @@ async function loadNextBestActions(existingOnly = false) {
       const data = await api(`/members/${currentMemberId}/next-best-actions`, { method: "POST" });
       actions = data.actions;
     }
-    out.innerHTML = actions.map(a => `
-      <div class="action-row">
-        <div>
-          <strong>${esc(a.action_type)}</strong> <span class="badge ${esc(a.priority)}">${esc(a.priority)}</span>
-          <div class="muted">${esc(a.reasoning || a.description || "")}</div>
-          ${a.status === "accepted" && a.outcome ? `<div class="muted">Outcome: <strong>${esc(a.outcome.replace(/_/g, " "))}</strong>${a.outcome_notes ? " — " + esc(a.outcome_notes) : ""}</div>` : ""}
-        </div>
-        <div>
-          ${a.status === "pending" || !a.status ? `
-            <button onclick="resolveAction(${a.action_id}, 'accepted')">Accept</button>
-            <button class="reject" onclick="resolveAction(${a.action_id}, 'rejected')">Reject</button>
-          ` : a.status === "accepted" && !a.outcome ? `
-            <button class="secondary" onclick="recordOutcome(${a.action_id}, 'completed')">✅ Completed</button>
-            <button class="secondary" onclick="recordOutcome(${a.action_id}, 'not_completed')">Not done</button>
-            <button class="secondary" onclick="recordOutcome(${a.action_id}, 'no_show')">No-show</button>
-          ` : `<span class="muted">${esc(a.status)}</span>`}
-        </div>
+    out.innerHTML = `
+      <div class="card card--ai">
+        ${provenanceHeader("Next best actions", "ai")}
+        ${actions.map(a => `
+          <div class="action-row">
+            <div>
+              <strong>${esc(a.action_type)}</strong> <span class="badge ${esc(a.priority)}">${esc(a.priority)}</span>
+              <div class="muted">${esc(a.reasoning || a.description || "")}</div>
+              ${a.status === "accepted" && a.outcome ? `<div class="muted">Outcome: <strong>${esc(a.outcome.replace(/_/g, " "))}</strong>${a.outcome_notes ? " — " + esc(a.outcome_notes) : ""}</div>` : ""}
+            </div>
+            <div>
+              ${a.status === "pending" || !a.status ? `
+                <button onclick="resolveAction(${a.action_id}, 'accepted')">Accept</button>
+                <button class="reject" onclick="resolveAction(${a.action_id}, 'rejected')">Reject</button>
+              ` : a.status === "accepted" && !a.outcome ? `
+                <button class="secondary" onclick="recordOutcome(${a.action_id}, 'completed')">✅ Completed</button>
+                <button class="secondary" onclick="recordOutcome(${a.action_id}, 'not_completed')">Not done</button>
+                <button class="secondary" onclick="recordOutcome(${a.action_id}, 'no_show')">No-show</button>
+              ` : `<span class="muted">${esc(a.status)}</span>`}
+            </div>
+          </div>
+        `).join("")}
       </div>
-    `).join("");
+    `;
   } catch (e) {
     out.innerHTML = `<p class="muted">Could not load recommendations. (${esc(e.message)})</p>`;
   }
@@ -1195,13 +1315,21 @@ async function recordOutcome(actionId, outcome) {
 async function loadCareGaps(memberId) {
   const data = await api(`/care-gaps?member_id=${memberId}`);
   const out = document.getElementById("gaps-output");
-  if (!data.care_gaps.length) { out.innerHTML = `<p class="muted">No open care gaps.</p>`; return; }
-  out.innerHTML = data.care_gaps.map(g => `
-    <div class="action-row">
-      <div><strong>${esc(g.gap_type)}</strong><div class="muted">${esc(g.measure_name)} · due ${esc(g.due_date)}</div></div>
-      <span class="badge ${esc(g.priority)}">${esc(g.priority)}</span>
+  if (!data.care_gaps.length) {
+    out.innerHTML = `<div class="card card--system">${provenanceHeader("Open care gaps", "system")}<p class="muted">No open care gaps.</p></div>`;
+    return;
+  }
+  out.innerHTML = `
+    <div class="card card--system">
+      ${provenanceHeader("Open care gaps", "system")}
+      ${data.care_gaps.map(g => `
+        <div class="action-row">
+          <div><strong>${esc(g.gap_type)}</strong><div class="muted">${esc(g.measure_name)} · due ${esc(g.due_date)}</div></div>
+          <span class="badge ${esc(g.priority)}">${esc(g.priority)}</span>
+        </div>
+      `).join("")}
     </div>
-  `).join("");
+  `;
 }
 
 // ---------- Boot ----------
