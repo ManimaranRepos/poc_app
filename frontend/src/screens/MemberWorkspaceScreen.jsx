@@ -15,6 +15,7 @@ const TABS = [
 export default function MemberWorkspaceScreen({ memberId }) {
   const request = useApi();
   const [member, setMember] = useState(null);
+  const [memberError, setMemberError] = useState("");
   const [activeTab, setActiveTab] = useState("profile");
   const [currentCallId, setCurrentCallId] = useState(null);
   const [currentDocId, setCurrentDocId] = useState(null);
@@ -22,7 +23,13 @@ export default function MemberWorkspaceScreen({ memberId }) {
 
   const loadMember = useCallback(() => {
     if (!memberId) return;
-    request(`/members/${memberId}`).then(setMember).catch(() => setMember(null));
+    setMemberError("");
+    request(`/members/${memberId}`)
+      .then(setMember)
+      .catch(() => {
+        setMember(null);
+        setMemberError("Could not load this member's profile. Try again.");
+      });
   }, [request, memberId]);
 
   useEffect(() => {
@@ -30,6 +37,8 @@ export default function MemberWorkspaceScreen({ memberId }) {
     setCurrentCallId(null);
     setCurrentDocId(null);
     setRevealedConditions(new Set());
+    setMember(null);
+    setMemberError("");
     loadMember();
   }, [memberId, loadMember]);
 
@@ -38,6 +47,14 @@ export default function MemberWorkspaceScreen({ memberId }) {
   }
 
   if (!memberId) return <p className="muted">Select a member from the Worklist to get started.</p>;
+  if (memberError) {
+    return (
+      <div>
+        <p className="error-text">{memberError}</p>
+        <button className="secondary" onClick={loadMember}>Retry</button>
+      </div>
+    );
+  }
   if (!member) return <Loading label="Loading member profile..." />;
 
   const d = member.demographics;

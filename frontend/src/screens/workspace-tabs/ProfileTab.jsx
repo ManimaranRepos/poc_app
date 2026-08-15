@@ -19,27 +19,47 @@ export default function ProfileTab({ memberId, member, onMemberReload, revealedC
   const [consentTime, setConsentTime] = useState(d.preferred_contact_time || "anytime");
   const [contactable, setContactable] = useState(Boolean(d.consent_to_contact));
   const [doNotCall, setDoNotCall] = useState(Boolean(d.do_not_call));
+  const [consentError, setConsentError] = useState("");
+  const [revealError, setRevealError] = useState("");
+
+  function openConsentEditor() {
+    setConsentTime(d.preferred_contact_time || "anytime");
+    setContactable(Boolean(d.consent_to_contact));
+    setDoNotCall(Boolean(d.do_not_call));
+    setConsentError("");
+    setEditingConsent(true);
+  }
 
   async function saveConsent() {
-    await request(`/members/${memberId}/consent`, {
-      method: "PUT",
-      body: JSON.stringify({
-        consent_to_contact: contactable,
-        do_not_call: doNotCall,
-        preferred_contact_time: consentTime,
-        nurse_id: nurseId,
-      }),
-    });
-    setEditingConsent(false);
-    onMemberReload();
+    setConsentError("");
+    try {
+      await request(`/members/${memberId}/consent`, {
+        method: "PUT",
+        body: JSON.stringify({
+          consent_to_contact: contactable,
+          do_not_call: doNotCall,
+          preferred_contact_time: consentTime,
+          nurse_id: nurseId,
+        }),
+      });
+      setEditingConsent(false);
+      onMemberReload();
+    } catch (e) {
+      setConsentError("Could not save contact preferences. Try again.");
+    }
   }
 
   async function reveal(conditionId) {
-    await request(`/conditions/${conditionId}/reveal`, {
-      method: "POST",
-      body: JSON.stringify({ nurse_id: nurseId }),
-    });
-    onReveal(conditionId);
+    setRevealError("");
+    try {
+      await request(`/conditions/${conditionId}/reveal`, {
+        method: "POST",
+        body: JSON.stringify({ nurse_id: nurseId }),
+      });
+      onReveal(conditionId);
+    } catch (e) {
+      setRevealError("Could not reveal that condition. Try again.");
+    }
   }
 
   return (
@@ -80,10 +100,11 @@ export default function ProfileTab({ memberId, member, onMemberReload, revealedC
             {d.do_not_call ? <> · <span className="badge high">DO NOT CALL</span></> : null}
             {" "}· Preferred time: <strong>{d.preferred_contact_time || "anytime"}</strong>
           </p>
-          <button className="secondary" onClick={() => setEditingConsent(true)}>Edit</button>
+          <button className="secondary" onClick={openConsentEditor}>Edit</button>
         </>
       ) : (
         <div>
+          {consentError ? <p className="error-text">{consentError}</p> : null}
           <label className="muted" style={{ display: "block", marginBottom: 4 }}>Preferred contact time</label>
           <select value={consentTime} onChange={(e) => setConsentTime(e.target.value)}>
             {["anytime", "morning", "afternoon", "evening"].map((t) => (
@@ -121,6 +142,7 @@ export default function ProfileTab({ memberId, member, onMemberReload, revealedC
       </div>
 
       <h3 className="section-label">Conditions ({conditions.length})</h3>
+      {revealError ? <p className="error-text">{revealError}</p> : null}
       {conditions.length ? (
         conditions.map((c) => {
           if (c.is_sensitive && !revealedConditions.has(c.condition_id)) {
