@@ -4,7 +4,7 @@ import { useNurse } from "../../hooks/NurseContext.jsx";
 import ProvenanceTag from "../../components/shared/ProvenanceTag.jsx";
 import Loading from "../../components/shared/Loading.jsx";
 
-export default function NextBestActionsTab({ memberId }) {
+export default function NextBestActionsSection({ memberId }) {
   const request = useApi();
   const { nurseId } = useNurse();
   const [actions, setActions] = useState(null);
@@ -90,7 +90,11 @@ export default function NextBestActionsTab({ memberId }) {
   }
 
   return (
-    <div>
+    <section>
+      <div className="section-block-header">
+        <h2>Next best actions</h2>
+        {actions !== null && actions.length > 0 ? <ProvenanceTag kind="ai" /> : null}
+      </div>
       <button onClick={regenerate} disabled={regenerating}>🎯 Get / Refresh Recommendations</button>
       {loadError ? <p className="error-text">{loadError}</p> : null}
       {actions === null && <Loading label={loadingLabel} />}
@@ -99,10 +103,6 @@ export default function NextBestActionsTab({ memberId }) {
       )}
       {actions !== null && actions.length > 0 && (
         <div className="card card--ai" style={{ marginTop: 12 }}>
-          <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 8 }}>
-            <h3 className="section-label" style={{ margin: 0 }}>Next best actions</h3>
-            <ProvenanceTag kind="ai" />
-          </div>
           {actions.map((a) => {
             const busy = busyIds.has(a.action_id);
             return (
@@ -140,6 +140,6 @@ export default function NextBestActionsTab({ memberId }) {
           })}
         </div>
       )}
-    </div>
+    </section>
   );
 }

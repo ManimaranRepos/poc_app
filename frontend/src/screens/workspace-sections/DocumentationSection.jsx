@@ -4,7 +4,7 @@ import { useNurse } from "../../hooks/NurseContext.jsx";
 import ProvenanceTag from "../../components/shared/ProvenanceTag.jsx";
 import Loading from "../../components/shared/Loading.jsx";
 
-export default function DocumentationTab({ currentCallId, currentDocId, onDocCreated }) {
+export default function DocumentationSection({ currentCallId, currentDocId, onDocCreated }) {
   const request = useApi();
   const { nurseId } = useNurse();
   const [transcript, setTranscript] = useState("");
@@ -71,7 +71,11 @@ export default function DocumentationTab({ currentCallId, currentDocId, onDocCre
   }
 
   return (
-    <div>
+    <section>
+      <div className="section-block-header">
+        <h2>Documentation</h2>
+        {state.status === "done" ? <ProvenanceTag kind={provenance} /> : null}
+      </div>
       <textarea
         rows={4} placeholder="Paste or type call transcript here (nurse: ... / member: ...)"
         value={transcript} onChange={(e) => setTranscript(e.target.value)}
@@ -86,10 +90,6 @@ export default function DocumentationTab({ currentCallId, currentDocId, onDocCre
       {state.status === "error" && <p className="muted">{state.message}</p>}
       {state.status === "done" && (
         <div className={`card card--${provenance}`} style={{ marginTop: 12 }}>
-          <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 8 }}>
-            <h3 className="section-label" style={{ margin: 0 }}>Documentation</h3>
-            <ProvenanceTag kind={provenance} />
-          </div>
           <h3 className="section-label">Subjective</h3>
           <textarea value={soap.s} onChange={(e) => setSoap({ ...soap, s: e.target.value })} />
           <h3 className="section-label">Objective</h3>
@@ -103,6 +103,6 @@ export default function DocumentationTab({ currentCallId, currentDocId, onDocCre
           <p className="muted">{approveStatus}</p>
         </div>
       )}
-    </div>
+    </section>
   );
 }

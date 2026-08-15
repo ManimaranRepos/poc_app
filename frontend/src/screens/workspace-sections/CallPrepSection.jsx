@@ -3,6 +3,7 @@ import { useApi } from "../../hooks/useApi.js";
 import { useNurse } from "../../hooks/NurseContext.jsx";
 import ProvenanceTag from "../../components/shared/ProvenanceTag.jsx";
 import Loading from "../../components/shared/Loading.jsx";
+import TermAssistPanel from "../../components/TermAssistPanel.jsx";
 
 function DualLensPanel({ patientView, clinicalView }) {
   if (!patientView && !clinicalView) return null;
@@ -42,13 +43,20 @@ function DualLensPanel({ patientView, clinicalView }) {
   );
 }
 
-export default function CallPrepTab({ memberId, member, currentCallId, onCallCreated }) {
+export default function CallPrepSection({ memberId, member, currentCallId, onCallCreated }) {
   const request = useApi();
   const { nurseId } = useNurse();
   const [purpose, setPurpose] = useState("Outreach call");
   const [state, setState] = useState({ status: "idle" });
 
+  // Once a call record exists for this member visit, don't allow generating a
+  // second one — that was the source of duplicate call records under the old
+  // tab-switching design. The existing prep (held in local state, which now
+  // stays mounted for the whole visit) is shown instead.
+  const alreadyStarted = Boolean(currentCallId);
+
   async function start() {
+    if (alreadyStarted) return;
     setState({ status: "loading" });
     try {
       const call = await request("/calls", {
@@ -65,32 +73,44 @@ export default function CallPrepTab({ memberId, member, currentCallId, onCallCre
 
   const lang = member?.demographics?.language_preference;
   const showLang = lang && lang.toLowerCase() !== "english";
+  const conditions = member?.conditions || [];
 
   return (
-    <div>
-      <input placeholder="Call purpose (e.g. Post-discharge follow-up)" value={purpose} onChange={(e) => setPurpose(e.target.value)} />
-      <button onClick={start} disabled={state.status === "loading"}>📋 Generate Call Prep + Script</button>
+    <section>
+      <div className="section-block-header">
+        <h2>Call prep</h2>
+        {state.status === "done" ? <ProvenanceTag kind="ai" /> : null}
+      </div>
+      {!alreadyStarted && (
+        <>
+          <input placeholder="Call purpose (e.g. Post-discharge follow-up)" value={purpose} onChange={(e) => setPurpose(e.target.value)} />
+          <button onClick={start} disabled={state.status === "loading"}>📋 Generate Call Prep + Script</button>
+        </>
+      )}
+      {alreadyStarted && state.status !== "done" && state.status !== "loading" && (
+        <p className="muted">Call prep already generated for this visit (call_id = {currentCallId}).</p>
+      )}
       {state.status === "loading" && <Loading label="Creating call + generating prep..." />}
       {state.status === "error" && <p className="muted">Could not generate call prep. ({state.message})</p>}
       {state.status === "done" && (
         <div className="card card--ai" style={{ marginTop: 12 }}>
-          <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 8 }}>
-            <h3 className="section-label" style={{ margin: 0 }}>Call prep</h3>
-            <ProvenanceTag kind="ai" />
-          </div>
-          <p><strong>Purpose:</strong> {state.prep.purpose_of_call}</p>
-          <p><strong>Recommended questions:</strong></p>
-          <ul>{(state.prep.recommended_questions || []).map((q, i) => <li key={i}>{q}</li>)}</ul>
-          <p><strong>Likely concerns:</strong> {(state.prep.likely_concerns || []).join(", ")}</p>
-          <p><strong>Est. duration:</strong> {state.prep.estimated_duration_minutes} min</p>
+          <h3 className="section-label">Purpose</h3>
+          <p>{state.prep.purpose_of_call}</p>
+          <h3 className="section-label">Recommended questions</h3>
+          <ul className="qa-list">{(state.prep.recommended_questions || []).map((q, i) => <li key={i}>{q}</li>)}</ul>
+          <p className="muted" style={{ marginTop: 8 }}><strong>Likely concerns:</strong> {(state.prep.likely_concerns || []).join(", ")}</p>
+          <p className="muted"><strong>Est. duration:</strong> {state.prep.estimated_duration_minutes} min</p>
           <h3 className="section-label">Script{showLang ? ` (in ${lang})` : ""}</h3>
           <pre style={{ whiteSpace: "pre-wrap", fontSize: 12.5, background: "var(--paper-alt)", border: "1px solid var(--hairline)", padding: 12, borderRadius: "var(--radius-md)" }}>
             {JSON.stringify(state.prep.call_script, null, 2)}
           </pre>
-          <p className="muted">call_id = {currentCallId} (used for documentation step below)</p>
+          <p className="muted">call_id = {currentCallId} (used for documentation below)</p>
+
+          <TermAssistPanel conditions={conditions} />
+
           <DualLensPanel patientView={state.prep.patient_perspective} clinicalView={state.prep.clinical_perspective} />
         </div>
       )}
-    </div>
+    </section>
   );
 }
