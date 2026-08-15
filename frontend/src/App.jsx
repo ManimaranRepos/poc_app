@@ -6,6 +6,7 @@ import EscalationBanner from "./components/EscalationBanner.jsx";
 import ScreenTabs from "./components/ScreenTabs.jsx";
 import WorklistScreen from "./screens/WorklistScreen.jsx";
 import MemberWorkspaceScreen from "./screens/MemberWorkspaceScreen.jsx";
+import DashboardScreen from "./screens/DashboardScreen.jsx";
 
 export default function App() {
   const { isAuthenticated } = useAuth();
@@ -27,7 +28,7 @@ export default function App() {
       <main style={{ padding: 24, maxWidth: 1100, margin: "0 auto" }}>
         {activeScreen === "worklist" && <WorklistScreen onSelectMember={selectMember} />}
         {activeScreen === "member" && <MemberWorkspaceScreen memberId={selectedMemberId} />}
-        {activeScreen === "dashboard" && <div className="muted">Dashboard screen comes next.</div>}
+        {activeScreen === "dashboard" && <DashboardScreen onSelectMember={selectMember} />}
         {activeScreen === "nurseProfile" && <div className="muted">Nurse Profile screen comes next.</div>}
         {activeScreen === "fhirSync" && <div className="muted">FHIR Sync screen comes next.</div>}
       </main>
