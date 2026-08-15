@@ -23,7 +23,7 @@ export default function WorklistScreen({ onSelectMember }) {
   return (
     <div>
       <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", marginBottom: 18 }}>
-        <h1 style={{ fontFamily: "var(--font-display)", fontSize: 22 }}>Today's outreach</h1>
+        <h1 style={{ fontFamily: "var(--font-display)", fontStyle: "italic", fontWeight: 500, fontSize: 22 }}>Today's outreach</h1>
         <span className="mono muted">{worklist.length} members</span>
       </div>
       <div style={{ display: "grid", gap: 10 }}>

@@ -87,15 +87,15 @@ export default function DashboardScreen({ onSelectMember }) {
 
   return (
     <div>
-      <h1 style={{ fontFamily: "var(--font-display)", fontSize: 22, marginBottom: 18 }}>Team dashboard</h1>
+      <h1 style={{ fontFamily: "var(--font-display)", fontStyle: "italic", fontWeight: 500, fontSize: 22, marginBottom: 18 }}>Team dashboard</h1>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 14, marginBottom: 20 }}>
         {tiles.map((t) => (
           <div
             key={t.key}
             onClick={t.clickable ? () => togglePanel(t.key) : undefined}
-            className="card"
+            className={`card dashboard-tile${t.clickable ? " clickable" : ""}`}
             style={{
-              margin: 0, cursor: t.clickable ? "pointer" : "default",
+              margin: 0, padding: "16px 18px",
               borderLeft: openPanel === t.key ? "3px solid var(--provenance-system)" : "3px solid var(--hairline-strong)",
             }}
           >
