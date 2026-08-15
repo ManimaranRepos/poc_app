@@ -12,6 +12,8 @@ export default function DocumentationTab({ currentCallId, currentDocId, onDocCre
   const [soap, setSoap] = useState({ s: "", o: "", a: "", p: "" });
   const [provenance, setProvenance] = useState("ai");
   const [approveStatus, setApproveStatus] = useState("");
+  const [approveError, setApproveError] = useState("");
+  const [approving, setApproving] = useState(false);
 
   async function generate() {
     if (!currentCallId) {
@@ -45,19 +47,27 @@ export default function DocumentationTab({ currentCallId, currentDocId, onDocCre
   }
 
   async function approve() {
-    await request(`/documentation/${currentDocId}`, {
-      method: "PUT",
-      body: JSON.stringify({
-        soap_subjective: soap.s,
-        soap_objective: soap.o,
-        soap_assessment: soap.a,
-        soap_plan: soap.p,
-        nurse_id: nurseId,
-        nurse_edited: true,
-      }),
-    });
-    setProvenance("approved");
-    setApproveStatus("✅ Approved and saved to the system of record.");
+    setApproving(true);
+    setApproveError("");
+    try {
+      await request(`/documentation/${currentDocId}`, {
+        method: "PUT",
+        body: JSON.stringify({
+          soap_subjective: soap.s,
+          soap_objective: soap.o,
+          soap_assessment: soap.a,
+          soap_plan: soap.p,
+          nurse_id: nurseId,
+          nurse_edited: true,
+        }),
+      });
+      setProvenance("approved");
+      setApproveStatus("✅ Approved and saved to the system of record.");
+    } catch (e) {
+      setApproveError("Could not save this approval. Try again.");
+    } finally {
+      setApproving(false);
+    }
   }
 
   return (
@@ -88,7 +98,8 @@ export default function DocumentationTab({ currentCallId, currentDocId, onDocCre
           <textarea value={soap.a} onChange={(e) => setSoap({ ...soap, a: e.target.value })} />
           <h3 className="section-label">Plan</h3>
           <textarea value={soap.p} onChange={(e) => setSoap({ ...soap, p: e.target.value })} />
-          <button onClick={approve}>✅ Approve & Save (Nurse Review)</button>
+          <button onClick={approve} disabled={approving}>✅ Approve & Save (Nurse Review)</button>
+          {approveError ? <p className="error-text">{approveError}</p> : null}
           <p className="muted">{approveStatus}</p>
         </div>
       )}
