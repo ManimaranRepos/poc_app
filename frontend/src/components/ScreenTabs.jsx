@@ -2,8 +2,6 @@ const SCREENS = [
   { id: "worklist", label: "Worklist" },
   { id: "member", label: "Member workspace" },
   { id: "dashboard", label: "Dashboard" },
-  { id: "nurseProfile", label: "Nurse Profile" },
-  { id: "fhirSync", label: "FHIR Sync" },
 ];
 
 export default function ScreenTabs({ active, onChange }) {

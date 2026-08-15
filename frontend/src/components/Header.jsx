@@ -3,7 +3,7 @@ import { useApi } from "../hooks/useApi.js";
 import { useAuth } from "../hooks/AuthContext.jsx";
 import { useNurse } from "../hooks/NurseContext.jsx";
 
-export default function Header() {
+export default function Header({ onOpenNurseProfile, onOpenFhirSync }) {
   const request = useApi();
   const { logout } = useAuth();
   const { nurseId, setNurseId } = useNurse();
@@ -39,7 +39,7 @@ export default function Header() {
         >
           🩺
         </span>
-        <h1 style={{ fontSize: 18, fontWeight: 500, fontFamily: "var(--font-display)" }}>Care Console</h1>
+        <h1 style={{ fontSize: 18, fontWeight: 500, fontFamily: "var(--font-display)", fontStyle: "italic" }}>Care Console</h1>
       </div>
       <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
         {current ? (
@@ -67,6 +67,26 @@ export default function Header() {
             👁 {views.toLocaleString()} views
           </span>
         ) : null}
+        <button
+          type="button"
+          className="secondary"
+          aria-label="Nurse profile"
+          title="Nurse profile"
+          onClick={onOpenNurseProfile}
+          style={{ padding: "7px 10px", fontSize: 14, lineHeight: 1 }}
+        >
+          👤
+        </button>
+        <button
+          type="button"
+          className="secondary"
+          aria-label="FHIR sync"
+          title="FHIR sync"
+          onClick={onOpenFhirSync}
+          style={{ padding: "7px 10px", fontSize: 14, lineHeight: 1 }}
+        >
+          🔗
+        </button>
         <button className="secondary" onClick={logout}>Sign out</button>
       </div>
     </header>
