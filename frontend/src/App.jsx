@@ -7,6 +7,7 @@ import ScreenTabs from "./components/ScreenTabs.jsx";
 import WorklistScreen from "./screens/WorklistScreen.jsx";
 import MemberWorkspaceScreen from "./screens/MemberWorkspaceScreen.jsx";
 import DashboardScreen from "./screens/DashboardScreen.jsx";
+import NurseProfileScreen from "./screens/NurseProfileScreen.jsx";
 
 export default function App() {
   const { isAuthenticated } = useAuth();
@@ -29,7 +30,7 @@ export default function App() {
         {activeScreen === "worklist" && <WorklistScreen onSelectMember={selectMember} />}
         {activeScreen === "member" && <MemberWorkspaceScreen memberId={selectedMemberId} />}
         {activeScreen === "dashboard" && <DashboardScreen onSelectMember={selectMember} />}
-        {activeScreen === "nurseProfile" && <div className="muted">Nurse Profile screen comes next.</div>}
+        {activeScreen === "nurseProfile" && <NurseProfileScreen onSelectMember={selectMember} />}
         {activeScreen === "fhirSync" && <div className="muted">FHIR Sync screen comes next.</div>}
       </main>
     </>
