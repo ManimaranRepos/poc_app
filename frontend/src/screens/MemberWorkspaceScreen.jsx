@@ -3,6 +3,7 @@ import { useApi } from "../hooks/useApi.js";
 import Loading from "../components/shared/Loading.jsx";
 import ProfileTab from "./workspace-tabs/ProfileTab.jsx";
 import SummaryTab from "./workspace-tabs/SummaryTab.jsx";
+import CallPrepTab from "./workspace-tabs/CallPrepTab.jsx";
 
 const TABS = [
   { id: "profile", label: "Profile" },
@@ -102,7 +103,9 @@ export default function MemberWorkspaceScreen({ memberId }) {
         />
       )}
       {activeTab === "summary" && <SummaryTab memberId={memberId} />}
-      {activeTab === "callprep" && <p className="muted">Call Prep tab comes in the next task.</p>}
+      {activeTab === "callprep" && (
+        <CallPrepTab memberId={memberId} member={member} currentCallId={currentCallId} onCallCreated={setCurrentCallId} />
+      )}
       {activeTab === "documentation" && <p className="muted">Documentation tab comes in the next task.</p>}
       {activeTab === "nba" && <p className="muted">Next Best Actions tab comes in the next task.</p>}
       {activeTab === "caregaps" && <p className="muted">Care Gaps tab comes in the next task.</p>}
