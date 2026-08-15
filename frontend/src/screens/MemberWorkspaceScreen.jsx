@@ -4,6 +4,7 @@ import Loading from "../components/shared/Loading.jsx";
 import ProfileTab from "./workspace-tabs/ProfileTab.jsx";
 import SummaryTab from "./workspace-tabs/SummaryTab.jsx";
 import CallPrepTab from "./workspace-tabs/CallPrepTab.jsx";
+import DocumentationTab from "./workspace-tabs/DocumentationTab.jsx";
 
 const TABS = [
   { id: "profile", label: "Profile" },
@@ -106,7 +107,9 @@ export default function MemberWorkspaceScreen({ memberId }) {
       {activeTab === "callprep" && (
         <CallPrepTab memberId={memberId} member={member} currentCallId={currentCallId} onCallCreated={setCurrentCallId} />
       )}
-      {activeTab === "documentation" && <p className="muted">Documentation tab comes in the next task.</p>}
+      {activeTab === "documentation" && (
+        <DocumentationTab currentCallId={currentCallId} currentDocId={currentDocId} onDocCreated={setCurrentDocId} />
+      )}
       {activeTab === "nba" && <p className="muted">Next Best Actions tab comes in the next task.</p>}
       {activeTab === "caregaps" && <p className="muted">Care Gaps tab comes in the next task.</p>}
     </div>
