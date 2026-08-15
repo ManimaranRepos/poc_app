@@ -1,0 +1,73 @@
+:root {
+  --paper: #edf1f1;
+  --paper-raised: #ffffff;
+  --paper-alt: #e3e9e8;
+  --ink: #14201c;
+  --ink-soft: #47554e;
+  --ink-faint: #86938c;
+  --hairline: #d6dedc;
+  --hairline-strong: #bdc8c4;
+
+  --severity-high: #c1442b;
+  --severity-high-bg: #fbeae6;
+  --severity-high-ink: #6b2415;
+  --severity-medium: #b8790f;
+  --severity-medium-bg: #fbf1df;
+  --severity-medium-ink: #63400a;
+  --severity-low: #2f7a52;
+  --severity-low-bg: #e5f1ea;
+  --severity-low-ink: #17442c;
+
+  --provenance-ai: #5b4b8a;
+  --provenance-ai-bg: #ece9f5;
+  --provenance-ai-ink: #34294f;
+  --provenance-system: #0f6f63;
+  --provenance-system-bg: #e1f0ec;
+  --provenance-system-ink: #073f38;
+  --provenance-approved: var(--ink);
+  --provenance-approved-bg: var(--paper);
+  --provenance-approved-ink: var(--ink-soft);
+
+  --ink-hover: #2a3a34;
+  --font-display: Georgia, "Times New Roman", serif;
+  --font-mono: ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  --font-ui: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+
+  --radius-lg: 10px;
+  --radius-md: 8px;
+  --radius-sm: 7px;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #161c19;
+    --paper-raised: #1e2521;
+    --paper-alt: #252d29;
+    --ink: #e7ece9;
+    --ink-soft: #a9b5ae;
+    --ink-faint: #6d7a73;
+    --hairline: #323b37;
+    --hairline-strong: #46514b;
+
+    --severity-high: #e08268;
+    --severity-high-bg: #3a1f16;
+    --severity-high-ink: #f0bda9;
+    --severity-medium: #e0ac4f;
+    --severity-medium-bg: #3a2c10;
+    --severity-medium-ink: #f0d29e;
+    --severity-low: #6fbd8d;
+    --severity-low-bg: #16301f;
+    --severity-low-ink: #b9dcc4;
+
+    --provenance-ai: #a596d6;
+    --provenance-ai-bg: #2a2440;
+    --provenance-ai-ink: #d3c9ef;
+    --provenance-system: #4fb3a3;
+    --provenance-system-bg: #10302a;
+    --provenance-system-ink: #a7ddd0;
+
+    --ink-hover: #c9d1cd;
+    color-scheme: dark;
+  }
+}
