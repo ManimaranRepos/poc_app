@@ -14,7 +14,7 @@
   --severity-medium: #b8790f;
   --severity-medium-bg: #fbf1df;
   --severity-medium-ink: #63400a;
-  --severity-low: #2f7a52;
+  --severity-low: #4b7b4e;
   --severity-low-bg: #e5f1ea;
   --severity-low-ink: #17442c;
 
@@ -29,9 +29,9 @@
   --provenance-approved-ink: var(--ink-soft);
 
   --ink-hover: #2a3a34;
-  --font-display: Georgia, "Times New Roman", serif;
-  --font-mono: ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace;
-  --font-ui: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-display: "Newsreader", Georgia, serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  --font-ui: "IBM Plex Sans", -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
 
   --radius-lg: 10px;
   --radius-md: 8px;
@@ -56,7 +56,7 @@
     --severity-medium: #e0ac4f;
     --severity-medium-bg: #3a2c10;
     --severity-medium-ink: #f0d29e;
-    --severity-low: #6fbd8d;
+    --severity-low: #7aae7e;
     --severity-low-bg: #16301f;
     --severity-low-ink: #b9dcc4;
 

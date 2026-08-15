@@ -15,7 +15,7 @@ a { color: var(--provenance-system); }
 
 .entity-name {
   font-family: var(--font-display);
-  font-style: normal;
+  font-style: italic;
   font-weight: 500;
 }
 .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
@@ -110,3 +110,73 @@ textarea { min-height: 74px; resize: vertical; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
 ::placeholder { color: var(--ink-faint); }
+
+/* ===================== Member workspace (single-page layout) ===================== */
+
+.workspace-grid {
+  display: grid;
+  grid-template-columns: 1fr 260px;
+  gap: 20px;
+  align-items: start;
+}
+.workspace-main { display: flex; flex-direction: column; gap: 22px; min-width: 0; }
+.workspace-side { display: flex; flex-direction: column; gap: 22px; min-width: 0; }
+
+@media (max-width: 760px) {
+  .workspace-grid { grid-template-columns: 1fr; }
+}
+
+.section-block-header {
+  display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; gap: 10px;
+}
+
+.qa-list { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.qa-list li { font-size: 13px; padding-left: 16px; position: relative; color: var(--ink); }
+.qa-list li::before { content: "—"; position: absolute; left: 0; color: var(--ink-faint); }
+
+/* ===================== Live term assist ===================== */
+
+.term-assist-card { margin-top: 12px; }
+.term-assist-trigger {
+  background: var(--provenance-ai-bg); color: var(--provenance-ai-ink);
+  border: 1px dashed var(--provenance-ai); border-radius: var(--radius-md);
+  padding: 10px 12px; font-size: 12.5px; cursor: pointer; width: 100%; text-align: left;
+}
+.term-assist-trigger:hover { background: var(--provenance-ai-bg); border-color: var(--provenance-ai); filter: brightness(0.97); }
+.term-assist-panel { margin-top: 10px; }
+.term-title { font-family: var(--font-mono); font-size: 12.5px; font-weight: 500; color: var(--provenance-ai-ink); margin-bottom: 4px; }
+.term-shorthand { font-size: 12.5px; color: var(--ink-soft); font-style: italic; margin-bottom: 8px; }
+
+/* ===================== Overlay panel (Nurse Profile / FHIR Sync) ===================== */
+
+.overlay-root { position: fixed; inset: 0; z-index: 100; }
+.overlay-backdrop {
+  position: fixed; inset: 0; background: rgba(0, 0, 0, 0.35);
+  transition: opacity 0.2s ease;
+}
+.overlay-panel {
+  position: fixed; top: 0; right: 0; bottom: 0; width: 420px; max-width: 92vw;
+  background: var(--paper-raised); border-left: 1px solid var(--hairline);
+  box-shadow: -8px 0 24px rgba(0, 0, 0, 0.15);
+  display: flex; flex-direction: column;
+  transition: transform 0.22s ease;
+  overflow-y: auto;
+}
+.overlay-panel-header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 16px 20px; border-bottom: 1px solid var(--hairline);
+  position: sticky; top: 0; background: var(--paper-raised); z-index: 1;
+}
+.overlay-panel-title { font-family: var(--font-display); font-style: italic; font-weight: 500; font-size: 17px; }
+.overlay-close {
+  background: none; border: none; color: var(--ink-soft); font-size: 20px;
+  padding: 2px 8px; line-height: 1; border-radius: var(--radius-sm);
+}
+.overlay-close:hover { color: var(--ink); background: var(--paper-alt); }
+.overlay-panel-body { padding: 20px; }
+
+/* ===================== Dashboard tiles ===================== */
+
+.dashboard-tile { transition: border-color 0.12s ease, transform 0.05s ease; }
+.dashboard-tile.clickable { cursor: pointer; }
+.dashboard-tile.clickable:hover { border-color: var(--hairline-strong); transform: translateY(-1px); }
