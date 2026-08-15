@@ -2,6 +2,7 @@ import { useEffect, useState, useCallback } from "react";
 import { useApi } from "../hooks/useApi.js";
 import Loading from "../components/shared/Loading.jsx";
 import ProfileTab from "./workspace-tabs/ProfileTab.jsx";
+import SummaryTab from "./workspace-tabs/SummaryTab.jsx";
 
 const TABS = [
   { id: "profile", label: "Profile" },
@@ -100,7 +101,7 @@ export default function MemberWorkspaceScreen({ memberId }) {
           onReveal={onReveal}
         />
       )}
-      {activeTab === "summary" && <p className="muted">Summary tab comes in the next task.</p>}
+      {activeTab === "summary" && <SummaryTab memberId={memberId} />}
       {activeTab === "callprep" && <p className="muted">Call Prep tab comes in the next task.</p>}
       {activeTab === "documentation" && <p className="muted">Documentation tab comes in the next task.</p>}
       {activeTab === "nba" && <p className="muted">Next Best Actions tab comes in the next task.</p>}
