@@ -13,6 +13,7 @@ const ENTRIES = [
       const desc = (condition.description || "").toLowerCase();
       return code.startsWith("I50") || desc.includes("heart failure");
     },
+    synonyms: ["heart failure", "chf", "congestive heart failure", "fluid retention", "ejection fraction"],
     shorthand:
       "Impaired ventricular filling or ejection. Watch daily weight (a gain of 2-3+ lb in a day is a red flag), sodium restriction, and diuretic + beta-blocker adherence.",
     suggestedQuestions: [
@@ -29,6 +30,7 @@ const ENTRIES = [
       const desc = (condition.description || "").toLowerCase();
       return code.startsWith("J44") || desc.includes("chronic obstructive pulmonary");
     },
+    synonyms: ["copd", "chronic obstructive pulmonary", "emphysema", "chronic bronchitis", "inhaler"],
     shorthand:
       "Progressive, largely irreversible airflow limitation. Watch for increased sputum volume/color and worsening shortness of breath (exacerbation red flags), and confirm inhaler technique.",
     suggestedQuestions: [
@@ -44,6 +46,7 @@ const ENTRIES = [
       const desc = (condition.description || "").toLowerCase();
       return code.startsWith("E11") || desc.includes("type 2 diabetes");
     },
+    synonyms: ["diabetes", "type 2 diabetes", "blood sugar", "hba1c", "hypoglycemia", "hyperglycemia"],
     shorthand:
       "Insulin resistance with relative insulin deficiency. Watch HbA1c control, symptoms of hypo/hyperglycemia, and adherence to annual eye/foot exams.",
     suggestedQuestions: [
@@ -52,6 +55,20 @@ const ENTRIES = [
     ],
   },
 ];
+
+// Deterministic keyword scan of free-typed text (e.g. live call notes), same
+// approach as backend/crisis_detection.py's deterministic phrase screening —
+// no LLM call, no network round-trip, so it can run on every keystroke.
+export function findGlossaryMatchesInText(text) {
+  const lower = (text || "").toLowerCase();
+  if (!lower.trim()) return [];
+  const matched = [];
+  for (const entry of ENTRIES) {
+    const hit = (entry.synonyms || []).find((s) => lower.includes(s));
+    if (hit) matched.push({ ...entry, matchedPhrase: hit });
+  }
+  return matched;
+}
 
 export function getGlossaryEntriesForConditions(conditions = []) {
   const matched = [];

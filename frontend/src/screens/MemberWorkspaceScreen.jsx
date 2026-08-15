@@ -25,6 +25,7 @@ export default function MemberWorkspaceScreen({ memberId }) {
   const [currentCallId, setCurrentCallId] = useState(null);
   const [currentDocId, setCurrentDocId] = useState(null);
   const [revealedConditions, setRevealedConditions] = useState(new Set());
+  const [transcriptPrefill, setTranscriptPrefill] = useState({ text: "", version: 0 });
 
   const loadMember = useCallback(() => {
     if (!memberId) return;
@@ -41,6 +42,7 @@ export default function MemberWorkspaceScreen({ memberId }) {
     setCurrentCallId(null);
     setCurrentDocId(null);
     setRevealedConditions(new Set());
+    setTranscriptPrefill({ text: "", version: 0 });
     setMember(null);
     setMemberError("");
     loadMember();
@@ -91,11 +93,13 @@ export default function MemberWorkspaceScreen({ memberId }) {
             member={member}
             currentCallId={currentCallId}
             onCallCreated={setCurrentCallId}
+            onCopyToTranscript={(text) => setTranscriptPrefill((prev) => ({ text, version: prev.version + 1 }))}
           />
           <DocumentationSection
             currentCallId={currentCallId}
             currentDocId={currentDocId}
             onDocCreated={setCurrentDocId}
+            prefillTranscript={transcriptPrefill}
           />
           <NextBestActionsSection memberId={memberId} />
           <ProfileSection memberId={memberId} member={member} onMemberReload={loadMember} />

@@ -1,13 +1,23 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useApi } from "../../hooks/useApi.js";
 import { useNurse } from "../../hooks/NurseContext.jsx";
 import ProvenanceTag from "../../components/shared/ProvenanceTag.jsx";
 import Loading from "../../components/shared/Loading.jsx";
 
-export default function DocumentationSection({ currentCallId, currentDocId, onDocCreated }) {
+export default function DocumentationSection({ currentCallId, currentDocId, onDocCreated, prefillTranscript }) {
   const request = useApi();
   const { nurseId } = useNurse();
   const [transcript, setTranscript] = useState("");
+
+  // "Copy to transcript" from the Call Prep section's live notes bumps
+  // prefillTranscript.version — sync it in without clobbering manual edits
+  // the nurse makes afterward (only fires on an actual copy action).
+  useEffect(() => {
+    if (prefillTranscript && prefillTranscript.version > 0) {
+      setTranscript(prefillTranscript.text);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [prefillTranscript?.version]);
   const [state, setState] = useState({ status: "idle" });
   const [soap, setSoap] = useState({ s: "", o: "", a: "", p: "" });
   const [provenance, setProvenance] = useState("ai");

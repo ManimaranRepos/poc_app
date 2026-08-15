@@ -4,6 +4,7 @@ import { useNurse } from "../../hooks/NurseContext.jsx";
 import ProvenanceTag from "../../components/shared/ProvenanceTag.jsx";
 import Loading from "../../components/shared/Loading.jsx";
 import TermAssistPanel from "../../components/TermAssistPanel.jsx";
+import LiveCallNotes from "../../components/LiveCallNotes.jsx";
 
 function DualLensPanel({ patientView, clinicalView }) {
   if (!patientView && !clinicalView) return null;
@@ -43,7 +44,7 @@ function DualLensPanel({ patientView, clinicalView }) {
   );
 }
 
-export default function CallPrepSection({ memberId, member, currentCallId, onCallCreated }) {
+export default function CallPrepSection({ memberId, member, currentCallId, onCallCreated, onCopyToTranscript }) {
   const request = useApi();
   const { nurseId } = useNurse();
   const [purpose, setPurpose] = useState("Outreach call");
@@ -90,6 +91,7 @@ export default function CallPrepSection({ memberId, member, currentCallId, onCal
       {alreadyStarted && state.status !== "done" && state.status !== "loading" && (
         <p className="muted">Call prep already generated for this visit (call_id = {currentCallId}).</p>
       )}
+      {alreadyStarted && <LiveCallNotes onCopyToTranscript={onCopyToTranscript} />}
       {state.status === "loading" && <Loading label="Creating call + generating prep..." />}
       {state.status === "error" && <p className="muted">Could not generate call prep. ({state.message})</p>}
       {state.status === "done" && (
