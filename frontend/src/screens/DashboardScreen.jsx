@@ -33,18 +33,18 @@ export default function DashboardScreen({ onSelectMember }) {
         setPanelRows(
           d.worklist
             .filter((m) => m.risk_level === "high")
-            .map((m) => ({ id: m.member_id, title: `${m.first_name} ${m.last_name}`, subtitle: m.reason, badge: <RiskBadge level="high" score={m.overall_risk_score} /> }))
+            .map((m) => ({ id: m.member_id, title: <span className="entity-name">{m.first_name} {m.last_name}</span>, subtitle: m.reason, badge: <RiskBadge level="high" score={m.overall_risk_score} /> }))
         );
       } else if (kind === "care_gaps") {
         const d = await request("/care-gaps");
-        setPanelRows(d.care_gaps.map((g) => ({ id: g.member_id, title: `${g.first_name} ${g.last_name}`, subtitle: `${g.gap_type} · due ${g.due_date}`, badge: <span className={`badge ${g.priority}`}>{g.priority}</span> })));
+        setPanelRows(d.care_gaps.map((g) => ({ id: g.member_id, title: <span className="entity-name">{g.first_name} {g.last_name}</span>, subtitle: `${g.gap_type} · due ${g.due_date}`, badge: <span className={`badge ${g.priority}`}>{g.priority}</span> })));
       } else if (kind === "pending_actions" || kind === "accepted_actions") {
         const status = kind === "pending_actions" ? "pending" : "accepted";
         const d = await request(`/next-best-actions?status=${status}`);
-        setPanelRows(d.actions.map((a) => ({ id: a.member_id, title: `${a.first_name} ${a.last_name}`, subtitle: a.action_type, badge: <span className={`badge ${a.priority}`}>{a.priority}</span> })));
+        setPanelRows(d.actions.map((a) => ({ id: a.member_id, title: <span className="entity-name">{a.first_name} {a.last_name}</span>, subtitle: a.action_type, badge: <span className={`badge ${a.priority}`}>{a.priority}</span> })));
       } else if (kind === "escalations") {
         const d = await request("/escalations?status=open");
-        setPanelRows(d.escalations.map((e) => ({ id: e.member_id, title: `${e.first_name} ${e.last_name}`, subtitle: (e.matched_phrases || []).join(", "), badge: <span className="badge high">OPEN</span> })));
+        setPanelRows(d.escalations.map((e) => ({ id: e.member_id, title: <span className="entity-name">{e.first_name} {e.last_name}</span>, subtitle: (e.matched_phrases || []).join(", "), badge: <span className="badge high">OPEN</span> })));
       }
     } catch (e) {
       setPanelRows([]);
