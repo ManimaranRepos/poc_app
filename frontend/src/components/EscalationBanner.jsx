@@ -7,6 +7,7 @@ export default function EscalationBanner() {
   const request = useApi();
   const { nurseId } = useNurse();
   const [escalations, setEscalations] = useState([]);
+  const [ackError, setAckError] = useState("");
 
   const load = useCallback(() => {
     request("/escalations?status=open")
@@ -19,11 +20,16 @@ export default function EscalationBanner() {
   }, [load]);
 
   async function acknowledge(alertId) {
-    await request(`/escalations/${alertId}/acknowledge`, {
-      method: "PUT",
-      body: JSON.stringify({ nurse_id: nurseId }),
-    });
-    load();
+    setAckError("");
+    try {
+      await request(`/escalations/${alertId}/acknowledge`, {
+        method: "PUT",
+        body: JSON.stringify({ nurse_id: nurseId }),
+      });
+      load();
+    } catch (e) {
+      setAckError("Could not acknowledge that escalation. Try again.");
+    }
   }
 
   if (!escalations.length) return null;
@@ -40,6 +46,7 @@ export default function EscalationBanner() {
         <p className="muted" style={{ marginTop: -4 }}>
           Deterministic keyword screening on the transcript, not an LLM judgment call.
         </p>
+        {ackError ? <p className="error-text">{ackError}</p> : null}
         {escalations.map((e) => (
           <div className="action-row" key={e.alert_id}>
             <div>
