@@ -1,3 +1,10 @@
+import { useAuth } from "./hooks/AuthContext.jsx";
+import LoginGate from "./components/LoginGate.jsx";
+
 export default function App() {
-  return <div style={{ padding: 24, fontFamily: "sans-serif" }}>Care Console — scaffold OK</div>;
+  const { isAuthenticated } = useAuth();
+
+  if (!isAuthenticated) return <LoginGate />;
+
+  return <div style={{ padding: 24 }}>Signed in — screens come next.</div>;
 }
